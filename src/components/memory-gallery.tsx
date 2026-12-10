@@ -1338,6 +1338,17 @@ export function MemoryGallery() {
   }, [showPhotoUpload]);
 
 
+  // Halaman selalu dibuka dari sampul: nonaktifkan pemulihan posisi
+  // gulir bawaan browser dan mulai dari paling atas pada muatan awal.
+  // Navigasi jangkar lewat menu selama halaman terbuka tidak terpengaruh
+  // karena effect ini hanya berjalan sekali saat komponen dipasang.
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     let active = true;
     async function checkAdminSession() {
@@ -1568,34 +1579,16 @@ export function MemoryGallery() {
     [writeLikeDisplay],
   );
 
-  // Gerakan halus: parallax sampul + kemunculan kartu/catatan saat terlihat.
-  // Sepenuhnya nonaktif bila pengguna meminta pengurangan gerakan atau
-  // IntersectionObserver tidak tersedia — konten tampil apa adanya.
+  // Parallax sampul boleh berjalan sejak awal (sampul selalu tampil).
+  // Nonaktif bila pengguna meminta pengurangan gerakan.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!("IntersectionObserver" in window)) return;
-
-    const root = document.documentElement;
-    root.classList.add("motion-ready");
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
-          }
-        }
-      },
-      { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
-    );
-    revealObserverRef.current = observer;
 
     const cover = coverRef.current;
+    if (!cover) return;
     let raf = 0;
     const updateParallax = () => {
       raf = 0;
-      if (!cover) return;
       const rect = cover.getBoundingClientRect();
       if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
       const scrolled = Math.min(Math.max(-rect.top, 0), 560);
@@ -1611,12 +1604,53 @@ export function MemoryGallery() {
     window.addEventListener("resize", onScroll);
 
     return () => {
-      observer.disconnect();
-      revealObserverRef.current = null;
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (raf) window.cancelAnimationFrame(raf);
-      root.classList.remove("motion-ready");
+    };
+  }, []);
+
+  // Kemunculan kartu/catatan (reveal) baru dipersenjatai SETELAH data
+  // pertama selesai dimuat. Selama memuat, observer belum dibuat dan
+  // kelas .motion-ready belum dipasang, jadi animasi masuk tidak pernah
+  // terpicu oleh tata letak sementara yang masih pendek — catatan baru
+  // beranimasi ketika pengguna benar-benar menggulir sampai ke sana.
+  // Sepenuhnya nonaktif bila pengguna meminta pengurangan gerakan atau
+  // IntersectionObserver tidak tersedia — konten tampil apa adanya.
+  useEffect(() => {
+    if (loading) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!("IntersectionObserver" in window)) return;
+
+    document.documentElement.classList.add("motion-ready");
+
+    if (!revealObserverRef.current) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-revealed");
+              observer.unobserve(entry.target);
+            }
+          }
+        },
+        { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
+      );
+      revealObserverRef.current = observer;
+    }
+
+    const observer = revealObserverRef.current;
+    document
+      .querySelectorAll<HTMLElement>(".reveal:not(.is-revealed)")
+      .forEach((element) => observer.observe(element));
+  }, [loading]);
+
+  // Bersihkan observer kemunculan saat komponen dilepas.
+  useEffect(() => {
+    return () => {
+      revealObserverRef.current?.disconnect();
+      revealObserverRef.current = null;
+      document.documentElement.classList.remove("motion-ready");
     };
   }, []);
 
@@ -2116,6 +2150,18 @@ export function MemoryGallery() {
               }
               pool={coverPool}
             />
+          ) : loading ? (
+            <div aria-hidden="true" className="cover-polaroid cover-polaroid-loading">
+              <span aria-hidden="true" className="tape" />
+              <span className="cover-polaroid-media">
+                <span className="album-loading-bar" />
+                <span className="cover-loading-text">
+                  Membuka buku kenangan...
+                </span>
+              </span>
+              <span className="cover-polaroid-caption">{"\u00A0"}</span>
+              <span className="cover-polaroid-meta">{"\u00A0"}</span>
+            </div>
           ) : (
             <div className="cover-polaroid cover-polaroid-empty">
               <span aria-hidden="true" className="tape" />
@@ -2349,10 +2395,26 @@ export function MemoryGallery() {
             <p>Foto tidak dapat dimuat: {error}</p>
           </div>
         ) : loading ? (
-          <div aria-live="polite" className="album-loading" role="status">
-            <span className="album-loading-bar" />
-            Membuka buku kenangan...
-          </div>
+          <>
+            <div
+              aria-live="polite"
+              className="album-loading album-loading-slim"
+              role="status"
+            >
+              <span className="album-loading-bar" />
+              Membuka buku kenangan...
+            </div>
+            <div aria-hidden="true" className="polaroid-grid skeleton-grid">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div className="polaroid skeleton-card" key={index}>
+                  <span aria-hidden="true" className="tape" />
+                  <span className="polaroid-media skeleton-media" />
+                  <span className="skeleton-line skeleton-line-caption" />
+                  <span className="skeleton-line skeleton-line-meta" />
+                </div>
+              ))}
+            </div>
+          </>
         ) : memories.length ? (
           monthGroups.map((group) => (
               <div className="feed-month" key={group.label}>

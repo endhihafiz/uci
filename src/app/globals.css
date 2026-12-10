@@ -467,6 +467,30 @@ button.cover-polaroid:hover {
   line-height: 1.25;
 }
 
+/* Kerangka polaroid sampul selama data dimuat: bingkai dan ukurannya
+   sama dengan polaroid asli, isinya perlakuan "Membuka buku kenangan..."
+   agar sampul langsung utuh sejak halaman dibuka. */
+.cover-polaroid-loading {
+  cursor: default;
+}
+
+.cover-polaroid-loading .cover-polaroid-media {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.cover-loading-text {
+  color: var(--muted);
+  font-family: var(--font-hand-family);
+  font-size: 23px;
+  line-height: 1.25;
+  text-align: center;
+}
+
 .polaroid-play {
   position: absolute;
   top: 50%;
@@ -1132,6 +1156,51 @@ button.cover-polaroid:hover {
   background: linear-gradient(90deg, var(--paper-deep), var(--accent), var(--paper-deep));
   background-size: 220% 100%;
   animation: loading-slide 1.2s ease-in-out infinite;
+}
+
+/* Selama galeri dimuat: baris status ramping + kerangka polaroid
+   berselotip yang menahan tinggi seksi, supaya seksi di bawahnya
+   (Catatan, Tentang kami) tidak naik ke area pandang lebih dulu. */
+.album-loading-slim {
+  min-height: 0;
+  padding: 14px 20px;
+}
+
+.skeleton-grid {
+  margin-top: 36px;
+  pointer-events: none;
+}
+
+.skeleton-media {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-line {
+  display: block;
+  border-radius: 6px;
+  background: var(--paper-deep);
+}
+
+.skeleton-line-caption {
+  width: 68%;
+  height: 19px;
+  margin-top: 2px;
+}
+
+.skeleton-line-meta {
+  width: 44%;
+  height: 12px;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .album-empty svg {
