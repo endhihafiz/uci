@@ -374,11 +374,19 @@ button:disabled {
   transition: transform 200ms ease, box-shadow 200ms ease;
 }
 
-button.cover-polaroid:hover {
-  box-shadow:
-    0 24px 42px rgba(69, 49, 36, 0.28),
-    0 4px 10px rgba(69, 49, 36, 0.18);
-  transform: rotate(0.6deg) translateY(-3px);
+/* Efek hover sampul hanya untuk penunjuk presisi (mouse/trackpad).
+   Di layar sentuh, :hover menempel saat jari menyentuh/menggulir dari
+   atas polaroid, dan perubahan rotate di bawah mengecilkan ukuran
+   proyeksi foto lalu mengembalikannya saat hover lepas — foto terlihat
+   membesar-mengecil sendiri. Gerbang media ini memastikan sentuhan
+   tidak pernah memicu perubahan transform apa pun pada sampul. */
+@media (hover: hover) and (pointer: fine) {
+  button.cover-polaroid:hover {
+    box-shadow:
+      0 24px 42px rgba(69, 49, 36, 0.28),
+      0 4px 10px rgba(69, 49, 36, 0.18);
+    transform: rotate(0.6deg) translateY(-3px);
+  }
 }
 
 .cover-polaroid-media {
