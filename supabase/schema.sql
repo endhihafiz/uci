@@ -1,0 +1,211 @@
+create extension if not exists pgcrypto;
+
+create table if not exists public.memories (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  image_url text not null,
+  media_type text not null default 'image' check (media_type in ('image', 'video')),
+  category text not null default 'Hangout',
+  memory_date date not null default current_date,
+  is_favorite boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.memories
+  alter column memory_date set default current_date;
+
+alter table public.memories
+  add column if not exists media_type text not null default 'image'
+  check (media_type in ('image', 'video'));
+
+create index if not exists memories_memory_date_idx
+  on public.memories (memory_date desc);
+
+alter table public.memories enable row level security;
+
+grant select, insert on public.memories to anon, authenticated;
+revoke update, delete on public.memories from anon, authenticated;
+
+drop policy if exists "Memories are visible to everyone" on public.memories;
+create policy "Memories are visible to everyone"
+  on public.memories for select
+  using (true);
+
+drop policy if exists "Admins can insert memories" on public.memories;
+drop policy if exists "Admins can update memories" on public.memories;
+drop policy if exists "Admins can delete memories" on public.memories;
+drop policy if exists "Anyone can add memories" on public.memories;
+create policy "Anyone can add memories"
+  on public.memories for insert
+  to anon, authenticated
+  with check (
+    char_length(title) between 1 and 120
+    and char_length(description) <= 2000
+    and media_type = 'image'
+    and category = 'Hangout'
+    and is_favorite = false
+    and memory_date <= current_date
+    and image_url ~ '^https://[^/]+/storage/v1/object/public/memories/.+$'
+  );
+
+create table if not exists public.memory_comments (
+  id uuid primary key default gen_random_uuid(),
+  memory_id uuid not null references public.memories(id) on delete cascade,
+  parent_comment_id uuid,
+  author_name text not null default '',
+  content text not null,
+  created_at timestamptz not null default now(),
+  constraint memory_comments_author_name_length
+    check (char_length(btrim(author_name)) <= 40),
+  constraint memory_comments_content_length
+    check (char_length(btrim(content)) between 1 and 500)
+);
+
+alter table public.memory_comments
+  add column if not exists parent_comment_id uuid;
+
+create unique index if not exists memory_comments_id_memory_id_idx
+  on public.memory_comments (id, memory_id);
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'memory_comments_parent_memory_fk'
+      and conrelid = 'public.memory_comments'::regclass
+  ) then
+    alter table public.memory_comments
+      add constraint memory_comments_parent_memory_fk
+      foreign key (parent_comment_id, memory_id)
+      references public.memory_comments (id, memory_id)
+      on delete cascade;
+  end if;
+end;
+$$;
+
+create index if not exists memory_comments_parent_created_idx
+  on public.memory_comments (parent_comment_id, created_at)
+  where parent_comment_id is not null;
+
+create or replace function public.enforce_memory_comment_reply_parent()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.parent_comment_id is not null and not exists (
+    select 1
+    from public.memory_comments parent
+    where parent.id = new.parent_comment_id
+      and parent.memory_id = new.memory_id
+      and parent.parent_comment_id is null
+  ) then
+    raise exception 'Replies must reference a top-level comment';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists memory_comments_reply_parent_check
+  on public.memory_comments;
+create trigger memory_comments_reply_parent_check
+  before insert or update of parent_comment_id, memory_id
+  on public.memory_comments
+  for each row
+  execute function public.enforce_memory_comment_reply_parent();
+
+create table if not exists public.memory_likes (
+  memory_id uuid not null references public.memories(id) on delete cascade,
+  visitor_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (memory_id, visitor_id)
+);
+
+alter table public.memory_likes enable row level security;
+revoke all on public.memory_likes from anon, authenticated;
+grant select, insert, delete on public.memory_likes to service_role;
+
+create index if not exists memory_comments_memory_created_idx
+  on public.memory_comments (memory_id, created_at desc);
+
+alter table public.memory_comments enable row level security;
+
+grant select, insert on public.memory_comments to anon, authenticated;
+revoke update, delete on public.memory_comments from anon, authenticated;
+
+drop policy if exists "Comments are visible to everyone" on public.memory_comments;
+create policy "Comments are visible to everyone"
+  on public.memory_comments for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Anyone can add comments" on public.memory_comments;
+create policy "Anyone can add comments"
+  on public.memory_comments for insert
+  to anon, authenticated
+  with check (
+    char_length(btrim(author_name)) <= 40
+    and char_length(btrim(content)) between 1 and 500
+  );
+
+insert into storage.buckets (
+  id,
+  name,
+  public,
+  file_size_limit,
+  allowed_mime_types
+)
+values (
+  'memories',
+  'memories',
+  true,
+  10485760,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+insert into storage.buckets (
+  id,
+  name,
+  public,
+  file_size_limit,
+  allowed_mime_types
+)
+values (
+  'memory-videos',
+  'memory-videos',
+  true,
+  52428800,
+  array['video/mp4', 'video/webm', 'video/quicktime']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Memory images are public" on storage.objects;
+create policy "Memory images are public"
+  on storage.objects for select
+  using (bucket_id = 'memories');
+
+drop policy if exists "Memory videos are public" on storage.objects;
+create policy "Memory videos are public"
+  on storage.objects for select
+  using (bucket_id = 'memory-videos');
+
+drop policy if exists "Admins can upload memory images" on storage.objects;
+drop policy if exists "Anyone can upload memory images" on storage.objects;
+create policy "Anyone can upload memory images"
+  on storage.objects for insert
+  to anon, authenticated
+  with check (bucket_id = 'memories');
+
+drop policy if exists "Admins can update memory images" on storage.objects;
+drop policy if exists "Admins can delete memory images" on storage.objects;
+revoke update, delete on storage.objects from anon, authenticated;
