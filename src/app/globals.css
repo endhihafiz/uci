@@ -135,6 +135,7 @@ button:disabled {
 
 .book-wordmark {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 9px;
   color: var(--cream);
@@ -144,6 +145,12 @@ button:disabled {
   line-height: 1;
   transform: rotate(-1.2deg);
   white-space: nowrap;
+}
+
+.book-wordmark > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .book-logo {
@@ -178,12 +185,14 @@ button:disabled {
 
 .book-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 9px;
 }
 
 .add-memory-button {
   display: inline-flex;
+  flex-shrink: 0;
   min-height: 44px;
   align-items: center;
   gap: 7px;
@@ -206,6 +215,7 @@ button:disabled {
 
 .book-icon-button {
   display: grid;
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   place-items: center;
@@ -1749,16 +1759,26 @@ button.cover-polaroid:hover {
 
 @media (max-width: 620px) {
   .book-header {
-    padding: 8px 14px;
+    gap: 8px;
+    padding: 8px 10px;
   }
 
   .book-wordmark {
-    font-size: 25px;
+    gap: 6px;
+    font-size: 23px;
   }
 
   .book-logo {
     width: 30px;
     height: 30px;
+  }
+
+  .book-actions {
+    gap: 6px;
+  }
+
+  .add-memory-button {
+    padding: 0 13px;
   }
 
   .book-cover-inner {
@@ -1915,5 +1935,16 @@ button.cover-polaroid:hover {
   .lightbox-enter,
   .lightbox-panel-enter {
     animation: none !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .book-wordmark {
+    font-size: 21px;
+  }
+
+  .book-logo {
+    width: 28px;
+    height: 28px;
   }
 }
