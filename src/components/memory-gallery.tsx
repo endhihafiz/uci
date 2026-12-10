@@ -1726,8 +1726,8 @@ export function MemoryGallery() {
             </h1>
             <p className="cover-subtitle">
               Semua foto dan video main bareng terkumpul di satu buku. Tinggal
-              gulir ke bawah, setiap kenangan tampil besar lengkap dengan
-              tanggal dan ceritanya.
+              gulir ke bawah — semua momen tersimpan rapi di sini, lengkap
+              dengan tanggal dan cerita di baliknya.
             </p>
             <div className="cover-actions">
               <a className="cover-cta" href="#galeri">
