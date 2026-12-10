@@ -1250,6 +1250,78 @@ function CoverPolaroid({
   );
 }
 
+type RobloxAvatars = { hapis: string | null; uci: string | null };
+
+const COVER_AVATAR_FIGURES = [
+  { key: "hapis", name: "Hapis", alt: "Avatar Roblox Hapis" },
+  { key: "uci", name: "Uci", alt: "Avatar Roblox Uci" },
+] as const;
+
+// Stiker avatar Roblox kedua pemilik buku, berdiri di kaki polaroid
+// sampul. URL gambar diselesaikan server lewat /api/roblox-avatars agar
+// selalu mengikuti pakaian yang sedang dipakai di Roblox. Slot tiap
+// figur berukuran tetap sejak awal — saat memuat maupun gagal — supaya
+// polaroid dan tata letak sampul tidak bergeser; figur yang gambarnya
+// tidak tersedia cukup tidak menggambar apa pun di slotnya.
+function CoverAvatars() {
+  const [avatars, setAvatars] = useState<RobloxAvatars | null>(null);
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/roblox-avatars")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: RobloxAvatars | null) => {
+        if (!cancelled && data) {
+          setAvatars({ hapis: data.hapis ?? null, uci: data.uci ?? null });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div
+      aria-label="Avatar Roblox Hapis dan Uci"
+      className="cover-avatars"
+      role="group"
+    >
+      {COVER_AVATAR_FIGURES.map((figure) => {
+        const url = avatars?.[figure.key] ?? null;
+        return (
+          <figure
+            className={`cover-avatar cover-avatar-${figure.key}`}
+            key={figure.key}
+          >
+            <span className="cover-avatar-media">
+              {url && !broken.has(figure.key) ? (
+                // Gambar dari CDN Roblox (domain luar): <img> biasa memang
+                // disengaja, bukan next/image.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  alt={figure.alt}
+                  className="cover-avatar-img"
+                  onError={() =>
+                    setBroken((previous) =>
+                      new Set(previous).add(figure.key),
+                    )
+                  }
+                  src={url}
+                />
+              ) : null}
+            </span>
+            <figcaption className="cover-avatar-name">
+              {figure.name}
+            </figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
@@ -2268,6 +2340,7 @@ export function MemoryGallery() {
               </span>
             </div>
           )}
+          <CoverAvatars />
         </div>
       </section>
 
