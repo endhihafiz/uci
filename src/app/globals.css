@@ -239,10 +239,10 @@ button:disabled {
 /* ---------- Sampul ---------- */
 
 .book-cover {
-  background-color: var(--dark);
+  background-color: var(--paper);
   background-image:
-    radial-gradient(rgba(243, 231, 211, 0.05) 1px, transparent 1.4px),
-    radial-gradient(rgba(243, 231, 211, 0.035) 1px, transparent 1.4px);
+    radial-gradient(rgba(120, 84, 50, 0.05) 1px, transparent 1.4px),
+    radial-gradient(rgba(120, 84, 50, 0.035) 1px, transparent 1.4px);
   background-position: 0 0, 9px 14px;
   background-size: 22px 22px, 34px 34px;
   scroll-margin-top: 84px;
@@ -260,7 +260,7 @@ button:disabled {
 
 .cover-title {
   margin: 0 0 14px;
-  color: var(--cream);
+  color: var(--ink);
   font-family: var(--font-hand-family);
   font-size: clamp(54px, 8vw, 92px);
   font-weight: 700;
@@ -273,8 +273,8 @@ button:disabled {
 .cover-highlight {
   background: linear-gradient(
     transparent 56%,
-    rgba(233, 196, 106, 0.75) 56%,
-    rgba(233, 196, 106, 0.75) 94%,
+    rgba(226, 180, 88, 0.9) 56%,
+    rgba(226, 180, 88, 0.9) 94%,
     transparent 94%
   );
 }
@@ -282,7 +282,7 @@ button:disabled {
 .cover-subtitle {
   max-width: 480px;
   margin: 0;
-  color: var(--cream-soft);
+  color: var(--muted);
   font-size: clamp(14px, 1.6vw, 17px);
   line-height: 1.65;
 }
@@ -300,9 +300,9 @@ button:disabled {
   min-height: 46px;
   align-items: center;
   border-radius: 999px;
-  background: var(--cream);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
-  color: var(--dark);
+  background: var(--dark);
+  box-shadow: 0 3px 0 rgba(69, 49, 36, 0.35);
+  color: var(--cream);
   font-size: 14px;
   font-weight: 800;
   padding: 0 22px;
@@ -311,12 +311,12 @@ button:disabled {
 }
 
 .cover-cta:hover {
-  background: #fff6e3;
+  background: var(--ink);
   transform: rotate(0.6deg) translateY(-1px);
 }
 
 .cover-note {
-  color: #e58e99;
+  color: var(--raspberry);
   font-family: var(--font-hand-family);
   font-size: 25px;
   font-weight: 600;
