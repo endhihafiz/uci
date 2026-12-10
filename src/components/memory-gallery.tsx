@@ -195,52 +195,34 @@ function getLikeSyncEntry(
 function MemoryCardStats({
   memoryId,
   likeCount,
+  commentCount,
   onVisible,
 }: {
   memoryId: string;
   likeCount: number | undefined;
+  commentCount: number | undefined;
   onVisible: (memoryId: string) => void;
 }) {
   const rootRef = useRef<HTMLSpanElement>(null);
-  const [commentCount, setCommentCount] = useState<number | null>(null);
 
   useEffect(() => {
     const node = rootRef.current;
     if (!node) return;
-    let active = true;
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
 
-        // Jumlah like dibaca dari store bersama milik induk; kartu cukup
-        // memberi tahu bahwa ia terlihat agar status like dimuat.
+        // Angka like dan komentar dibaca dari store bersama milik induk;
+        // kartu cukup memberi tahu bahwa ia terlihat agar keduanya dimuat.
         onVisible(memoryId);
-
-        void (async () => {
-          let comments = 0;
-          try {
-            const supabase = getSupabaseBrowserClient();
-            if (supabase) {
-              const { count } = await supabase
-                .from("memory_comments")
-                .select("id", { count: "exact", head: true })
-                .eq("memory_id", memoryId);
-              comments = count ?? 0;
-            }
-          } catch {
-            // Angka komentar hanya pelengkap kartu; abaikan bila gagal dimuat.
-          }
-          if (active) setCommentCount(comments);
-        })();
       },
       { rootMargin: "240px" },
     );
 
     observer.observe(node);
     return () => {
-      active = false;
       observer.disconnect();
     };
   }, [memoryId, onVisible]);
@@ -253,7 +235,7 @@ function MemoryCardStats({
       </span>
       <span className="polaroid-stat">
         <MessageCircle aria-hidden="true" size={13} />
-        {commentCount !== null ? commentCount.toLocaleString("id-ID") : "…"}
+        {commentCount !== undefined ? commentCount.toLocaleString("id-ID") : "…"}
       </span>
     </span>
   );
@@ -270,6 +252,7 @@ function MemoryLightbox({
   likeState,
   onEnsureLike,
   onToggleLike,
+  onCommentCountChange,
 }: {
   memory: Memory;
   neighbors: Memory[];
@@ -281,6 +264,7 @@ function MemoryLightbox({
   likeState: LikeState | undefined;
   onEnsureLike: (memoryId: string) => void;
   onToggleLike: (memoryId: string) => void;
+  onCommentCountChange: (memoryId: string, delta: number) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
   const [comments, setComments] = useState<MemoryComment[]>([]);
@@ -443,6 +427,15 @@ function MemoryLightbox({
       if (!response.ok)
         throw new Error(result.error || "Komentar gagal dihapus.");
 
+      // Menghapus komentar induk ikut menghapus balasannya (cascade di
+      // database), jadi angka di kartu berkurang sejumlah baris yang
+      // benar-benar hilang, bukan selalu satu.
+      const removedCount = comments.filter(
+        (item) =>
+          item.id === comment.id ||
+          (comment.parent_comment_id === null &&
+            item.parent_comment_id === comment.id),
+      ).length;
       setComments((current) =>
         current.filter(
           (item) =>
@@ -451,6 +444,7 @@ function MemoryLightbox({
               item.parent_comment_id !== comment.id),
         ),
       );
+      if (removedCount > 0) onCommentCountChange(memory.id, -removedCount);
       toast.success("Komentar dihapus.");
     } catch (error) {
       toast.error(
@@ -505,6 +499,7 @@ function MemoryLightbox({
       } else {
         const newComment = data as MemoryComment;
         setComments((current) => [...current, newComment]);
+        onCommentCountChange(memory.id, 1);
         if (parentCommentId) {
           setReplyText("");
           setReplyingToId(null);
@@ -1579,6 +1574,109 @@ export function MemoryGallery() {
     [writeLikeDisplay],
   );
 
+  // --- Store jumlah komentar bersama (kartu + lightbox) ---
+  // Angka pada kartu dulu diambil sekali oleh kartu itu sendiri dan tidak
+  // pernah diperbarui setelah pengguna berkomentar di lightbox, jadi baru
+  // berubah setelah halaman dimuat ulang. Sekarang induk yang menyimpan
+  // angkanya, meniru pola store like: kartu memintanya saat terlihat, dan
+  // lightbox melapor setiap komentar berhasil ditambah/dihapus, sehingga
+  // semua tampilan selalu sepakat tanpa memuat ulang halaman.
+  const [commentCounts, setCommentCounts] = useState<Map<string, number>>(
+    () => new Map(),
+  );
+  const commentCountRef = useRef<Map<string, number>>(new Map());
+  // epoch bertambah setiap ada komentar ditambah/dihapus; hasil muatan
+  // yang dimulai sebelum perubahan itu dibuang agar tidak menimpa angka
+  // yang lebih baru.
+  const commentCountSyncRef = useRef<
+    Map<string, { loading: boolean; epoch: number }>
+  >(new Map());
+
+  function getCommentCountSyncEntry(memoryId: string) {
+    let entry = commentCountSyncRef.current.get(memoryId);
+    if (!entry) {
+      entry = { loading: false, epoch: 0 };
+      commentCountSyncRef.current.set(memoryId, entry);
+    }
+    return entry;
+  }
+
+  const writeCommentCount = useCallback((memoryId: string, next: number) => {
+    commentCountRef.current.set(memoryId, next);
+    setCommentCounts((current) => {
+      if (current.get(memoryId) === next) return current;
+      const copy = new Map(current);
+      copy.set(memoryId, next);
+      return copy;
+    });
+  }, []);
+
+  const ensureCommentCount = useCallback(
+    (memoryId: string) => {
+      const entry = getCommentCountSyncEntry(memoryId);
+      if (entry.loading || commentCountRef.current.has(memoryId)) return;
+      entry.loading = true;
+
+      void (async () => {
+        try {
+          // Ulangi pengambilan selama komentar berubah di tengah jalan:
+          // hasil yang diambil sebelum perubahan itu bisa basi.
+          for (;;) {
+            const epochAtStart = entry.epoch;
+            let result: number | null = null;
+            try {
+              const supabase = getSupabaseBrowserClient();
+              if (supabase) {
+                const { count, error } = await supabase
+                  .from("memory_comments")
+                  .select("id", { count: "exact", head: true })
+                  .eq("memory_id", memoryId);
+                if (!error) result = count ?? 0;
+              }
+            } catch {
+              // Angka komentar hanya pelengkap kartu; abaikan bila gagal.
+            }
+            if (result === null) return;
+            if (entry.epoch === epochAtStart) {
+              writeCommentCount(memoryId, result);
+              return;
+            }
+            if (commentCountRef.current.has(memoryId)) return;
+            // Epoch berubah dan belum ada angka yang ditulis lewat bump:
+            // putar sekali lagi untuk mengambil angka terbarunya.
+          }
+        } finally {
+          entry.loading = false;
+        }
+      })();
+    },
+    [writeCommentCount],
+  );
+
+  const bumpCommentCount = useCallback(
+    (memoryId: string, delta: number) => {
+      const entry = getCommentCountSyncEntry(memoryId);
+      entry.epoch += 1;
+      const current = commentCountRef.current.get(memoryId);
+      if (current !== undefined) {
+        writeCommentCount(memoryId, Math.max(0, current + delta));
+      } else {
+        // Belum ada angka dasar (mis. lightbox dibuka dari sampul sebelum
+        // kartunya terlihat): ambil angka otoritatif terbaru dari server.
+        ensureCommentCount(memoryId);
+      }
+    },
+    [ensureCommentCount, writeCommentCount],
+  );
+
+  const handleCardVisible = useCallback(
+    (memoryId: string) => {
+      ensureLikeState(memoryId);
+      ensureCommentCount(memoryId);
+    },
+    [ensureLikeState, ensureCommentCount],
+  );
+
   // Parallax sampul boleh berjalan sejak awal (sampul selalu tampil).
   // Nonaktif bila pengguna meminta pengurangan gerakan.
   useEffect(() => {
@@ -2478,9 +2576,10 @@ export function MemoryGallery() {
                           </span>
                         ) : null}
                         <MemoryCardStats
+                          commentCount={commentCounts.get(memory.id)}
                           likeCount={likeStates.get(memory.id)?.count}
                           memoryId={memory.id}
-                          onVisible={ensureLikeState}
+                          onVisible={handleCardVisible}
                         />
                       </span>
                       {displayCategory(memory.category) ? (
@@ -2561,6 +2660,7 @@ export function MemoryGallery() {
           memory={selected}
           neighbors={lightboxNeighbors}
           onClose={() => setSelected(null)}
+          onCommentCountChange={bumpCommentCount}
           onDeletePhoto={() => void deleteMemory()}
           onEnsureLike={ensureLikeState}
           onMove={moveLightbox}
