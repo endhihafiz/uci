@@ -562,9 +562,9 @@ function MemoryLightbox({
                 alt={memory.title}
                 fill
                 preload
+                quality={90}
                 sizes="(max-width: 620px) calc(100vw - 68px), 524px"
                 src={memory.image_url}
-                unoptimized
               />
             )}
             {memory.is_favorite && (
@@ -1457,8 +1457,6 @@ export function MemoryGallery() {
                 {featuredMemory.media_type === "video" ? (
                   <video
                     aria-hidden="true"
-                    autoPlay
-                    loop
                     muted
                     playsInline
                     preload="metadata"
@@ -1471,7 +1469,6 @@ export function MemoryGallery() {
                     preload
                     sizes="(max-width: 700px) 88vw, 430px"
                     src={featuredMemory.image_url}
-                    unoptimized
                   />
                 )}
                 {featuredMemory.media_type === "video" && (
@@ -1739,7 +1736,7 @@ export function MemoryGallery() {
                             aria-label={memory.title}
                             muted
                             playsInline
-                            preload="metadata"
+                            preload="none"
                             src={memory.image_url}
                           />
                         ) : (
@@ -1749,7 +1746,6 @@ export function MemoryGallery() {
                             loading="lazy"
                             sizes="(max-width: 620px) 46vw, (max-width: 1000px) 31vw, 300px"
                             src={memory.image_url}
-                            unoptimized
                           />
                         )}
                         {memory.media_type === "video" && (
