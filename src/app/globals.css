@@ -1932,6 +1932,49 @@ button:disabled {
 
 /* ---------- Responsif ---------- */
 
+/* Desktop/laptop: kedua avatar berdiri mengapit polaroid sampul —
+   Hapis di sisi kiri, Uci di sisi kanan — seperti dua tuan rumah.
+   Baris figur tetap di kolom polaroid (baris kedua grid) dan memakai
+   variabel parallax yang sama, tetapi dilebarkan simetris melewati
+   kedua tepi polaroid dan kedua figurnya didorong ke ujung-ujungnya;
+   tiap figur berpusat kira-kira pada garis tepi polaroid, menimpa
+   sudut bawah bingkai. Perluasannya bertingkat mengikuti ruang yang
+   tersedia (40px per sisi, lalu 64px di layar lebar) agar figur kanan
+   tidak pernah melewati tepi halaman. Di bawah lebar ini (tablet/HP)
+   berlaku tata letak lama: pasangan bersama di kaki polaroid. */
+@media (min-width: 851px) {
+  .cover-avatars {
+    /* Tarik lebih ke atas daripada tata letak HP: di desktop kolom
+       teks bisa lebih tinggi daripada polaroid dan baris figur mulai
+       dari bawah baris grid pertama, jadi tumpang-tindih dengan tepi
+       bawah polaroid harus ditegaskan agar figur selalu menimpa
+       sudut-sudut bawah bingkai. */
+    margin-top: -84px;
+    width: calc(100% + 80px);
+    margin-left: -40px;
+    justify-content: space-between;
+    padding: 0;
+  }
+
+  .cover-avatar {
+    width: 126px;
+  }
+
+  .cover-avatar-media {
+    height: 158px;
+  }
+}
+
+/* Layar lebar: ruang di kanan-kiri polaroid longgar (wadah sampul
+   dibatasi 1180px dan terpusat), jadi figur boleh menjorok lebih jauh
+   ke luar dan berpusat tepat pada garis tepi polaroid. */
+@media (min-width: 1200px) {
+  .cover-avatars {
+    width: calc(100% + 128px);
+    margin-left: -64px;
+  }
+}
+
 @media (max-width: 850px) {
   .book-cover-inner {
     grid-template-columns: minmax(0, 1fr);
