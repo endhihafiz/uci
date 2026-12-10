@@ -12,6 +12,13 @@
   --rose: #cf3d5c;
   --gold: #d9a441;
   --danger: #b23a2e;
+  --raspberry: #b23a48;
+  --dark: #2b211a;
+  --cream: #f3e7d3;
+  --cream-soft: #d9c7ab;
+  --note-yellow: #f7e3a1;
+  --note-pink: #f6cfc9;
+  --note-sage: #d3dfc2;
   --tape-1: rgba(240, 201, 135, 0.88);
   --tape-2: rgba(233, 168, 160, 0.88);
   --tape-3: rgba(169, 189, 147, 0.88);
@@ -120,8 +127,8 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  border-bottom: 2px dashed var(--line);
-  background: rgba(245, 237, 216, 0.94);
+  border-bottom: 2px dashed rgba(243, 231, 211, 0.25);
+  background: rgba(43, 33, 26, 0.96);
   padding: 9px clamp(16px, 4vw, 44px);
   backdrop-filter: blur(6px);
 }
@@ -130,7 +137,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: var(--ink);
+  color: var(--cream);
   font-family: var(--font-hand-family);
   font-size: 29px;
   font-weight: 700;
@@ -145,21 +152,56 @@ button:disabled {
   flex: 0 0 auto;
 }
 
+.wordmark-heart {
+  color: #d96a76;
+  transform: rotate(6deg);
+}
+
+.book-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.book-nav-pill {
+  border-radius: 999px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 9px 15px;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.book-nav-pill:hover {
+  background: rgba(243, 231, 211, 0.16);
+}
+
 .book-actions {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-.book-nav-link {
-  color: var(--muted);
-  font-size: 13px;
+.add-memory-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raspberry);
+  box-shadow: 0 3px 0 rgba(90, 24, 34, 0.55);
+  color: #fff;
+  font-size: 14px;
   font-weight: 800;
-  padding: 8px 6px;
+  padding: 0 18px;
+  transform: rotate(-1deg);
+  transition: transform 160ms ease, background 160ms ease;
 }
 
-.book-nav-link:hover {
-  color: var(--accent);
+.add-memory-button:hover {
+  background: #c04555;
+  transform: rotate(-1deg) translateY(-1px);
 }
 
 .book-icon-button {
@@ -167,22 +209,21 @@ button:disabled {
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid rgba(243, 231, 211, 0.35);
   border-radius: 12px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 2px 0 rgba(90, 62, 40, 0.16);
+  background: transparent;
+  color: var(--cream);
   transition: transform 160ms ease, background 160ms ease, color 160ms ease;
 }
 
 .book-icon-button:hover {
-  background: #fff;
+  background: rgba(243, 231, 211, 0.14);
   transform: translateY(-1px);
 }
 
 .book-icon-button.admin-active {
-  border-color: rgba(92, 122, 61, 0.5);
-  color: #5c7a3d;
+  border-color: rgba(169, 192, 138, 0.65);
+  color: #a9c08a;
 }
 
 .book-icon-button:disabled {
@@ -198,53 +239,88 @@ button:disabled {
 /* ---------- Sampul ---------- */
 
 .book-cover {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
-  align-items: center;
-  gap: clamp(26px, 5vw, 64px);
-  padding: clamp(30px, 5vw, 58px) 0 clamp(26px, 4vw, 44px);
+  background-color: var(--dark);
+  background-image:
+    radial-gradient(rgba(243, 231, 211, 0.05) 1px, transparent 1.4px),
+    radial-gradient(rgba(243, 231, 211, 0.035) 1px, transparent 1.4px);
+  background-position: 0 0, 9px 14px;
+  background-size: 22px 22px, 34px 34px;
   scroll-margin-top: 84px;
 }
 
-.cover-eyebrow {
-  display: inline-flex;
+.book-cover-inner {
+  display: grid;
+  width: min(1180px, 100%);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
   align-items: center;
-  gap: 8px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  gap: clamp(26px, 5vw, 64px);
+  margin: 0 auto;
+  padding: clamp(30px, 5vw, 58px) clamp(16px, 4vw, 44px) clamp(30px, 4vw, 48px);
 }
 
 .cover-title {
-  margin: 12px 0 10px;
-  color: var(--ink);
+  margin: 0 0 14px;
+  color: var(--cream);
   font-family: var(--font-hand-family);
-  font-size: clamp(56px, 8.5vw, 98px);
+  font-size: clamp(54px, 8vw, 92px);
   font-weight: 700;
   letter-spacing: 0.01em;
-  line-height: 0.92;
+  line-height: 0.95;
   transform: rotate(-1.4deg);
   transform-origin: left center;
 }
 
+.cover-highlight {
+  background: linear-gradient(
+    transparent 56%,
+    rgba(233, 196, 106, 0.75) 56%,
+    rgba(233, 196, 106, 0.75) 94%,
+    transparent 94%
+  );
+}
+
 .cover-subtitle {
-  max-width: 460px;
+  max-width: 480px;
   margin: 0;
-  color: var(--muted);
+  color: var(--cream-soft);
   font-size: clamp(14px, 1.6vw, 17px);
   line-height: 1.65;
 }
 
-.cover-count {
-  display: inline-block;
-  margin-top: 20px;
-  color: var(--accent-strong);
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 24px;
+}
+
+.cover-cta {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  color: var(--dark);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0 22px;
+  transform: rotate(0.6deg);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.cover-cta:hover {
+  background: #fff6e3;
+  transform: rotate(0.6deg) translateY(-1px);
+}
+
+.cover-note {
+  color: #e58e99;
   font-family: var(--font-hand-family);
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 600;
-  transform: rotate(-0.8deg);
+  transform: rotate(-2deg);
 }
 
 .tape {
@@ -316,6 +392,29 @@ button.cover-polaroid:hover {
   white-space: nowrap;
 }
 
+.cover-polaroid-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dari-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #f1e4cb;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
 .cover-polaroid-empty {
   display: grid;
   min-height: 280px;
@@ -349,67 +448,137 @@ button.cover-polaroid:hover {
 
 /* ---------- Unggah ---------- */
 
-.upload-section {
-  margin: 6px 0 30px;
-  scroll-margin-top: 84px;
+.upload-dialog-backdrop {
+  position: fixed;
+  z-index: 58;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(43, 29, 20, 0.55);
+  padding: 16px;
 }
 
-.photo-upload-section[hidden] {
-  display: none;
+.upload-dialog {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: #fffdf6;
+  box-shadow: 0 30px 80px rgba(20, 12, 6, 0.5);
+  padding: 18px;
 }
 
-.photo-upload-heading {
+.upload-dialog-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: 0 3px 0 rgba(90, 62, 40, 0.12);
-  padding: 13px 17px;
+  gap: 12px;
 }
 
-.photo-upload-heading h2 {
-  margin: 3px 0 0;
+.upload-dialog-head h2 {
+  margin: 0;
+  font-family: var(--font-hand-family);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.upload-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.form-field {
+  display: grid;
+  gap: 7px;
+}
+
+.form-field-label {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.uploader-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.uploader-pill {
+  min-height: 42px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: #fffef9;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 20px;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.uploader-pill:hover {
+  border-color: var(--accent);
+}
+
+.uploader-pill.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.upload-privacy {
+  display: flex;
+  align-items: start;
+  gap: 7px;
+  margin: 0;
+  color: var(--subtle);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.upload-submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raspberry);
+  box-shadow: 0 3px 0 rgba(90, 24, 34, 0.55);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0 22px;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.upload-submit:hover {
+  background: #c04555;
+  transform: translateY(-1px);
+}
+
+.upload-submit:disabled {
+  opacity: 0.6;
+  transform: none;
+}
+
+.video-upload-form {
+  border-top: 2px dashed var(--line);
+  margin-top: 22px;
+  padding-top: 18px;
+}
+
+.video-upload-head h3 {
+  margin: 4px 0 0;
   font-family: var(--font-hand-family);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
 }
 
-.photo-upload-toggle {
-  display: inline-flex;
-  min-height: 40px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  border: 1px solid rgba(188, 75, 42, 0.4);
-  border-radius: 99px;
-  background: rgba(188, 75, 42, 0.09);
-  color: var(--accent-strong);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 0 14px;
-  transition: background 160ms ease, transform 160ms ease;
-}
-
-.photo-upload-toggle:hover {
-  background: rgba(188, 75, 42, 0.17);
-  transform: translateY(-1px);
-}
-
-.photo-upload-card {
-  margin-top: 12px;
-}
-
-.upload-card {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
-  box-shadow: 0 10px 24px rgba(69, 49, 36, 0.12);
-  padding: 18px;
+.upload-video-submit {
+  justify-self: start;
 }
 
 .upload-dropzone {
@@ -513,13 +682,6 @@ button.cover-polaroid:hover {
   transform: none;
 }
 
-.upload-fields {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  margin-top: 15px;
-}
-
 .field-label {
   display: grid;
   gap: 7px;
@@ -554,23 +716,6 @@ button.cover-polaroid:hover {
 
 .field::placeholder {
   color: var(--subtle);
-}
-
-.upload-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.upload-footer > span {
-  display: flex;
-  align-items: start;
-  gap: 7px;
-  color: var(--subtle);
-  font-size: 10px;
-  line-height: 1.6;
 }
 
 .privacy-dot {
@@ -674,40 +819,6 @@ button.cover-polaroid:hover {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
-}
-
-.album-search {
-  display: flex;
-  width: min(300px, 38vw);
-  min-height: 46px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 9px;
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--subtle);
-  padding: 0 13px;
-  scroll-margin-top: 90px;
-}
-
-.album-search:focus-within {
-  border-color: var(--accent);
-  color: var(--accent-strong);
-}
-
-.album-search input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.album-search input::placeholder {
-  color: var(--subtle);
 }
 
 .feed-month {
@@ -961,6 +1072,96 @@ button.cover-polaroid:hover {
 
 @keyframes loading-slide {
   to { background-position-x: -220%; }
+}
+
+/* ---------- Catatan & tentang kami ---------- */
+
+.catatan-section {
+  padding: 6px 0 10px;
+  scroll-margin-top: 84px;
+}
+
+.catatan-section h2,
+.tentang-section h2 {
+  margin: 0;
+  font-family: var(--font-hand-family);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.catatan-intro {
+  max-width: 620px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.catatan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 22px;
+  margin-top: 32px;
+}
+
+.sticky-note {
+  position: relative;
+  box-shadow: 0 12px 24px rgba(69, 49, 36, 0.16);
+  padding: 27px 20px 20px;
+}
+
+.sticky-note h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-hand-family);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.sticky-note p {
+  margin: 0;
+  color: #5d4634;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.note-yellow {
+  background: var(--note-yellow);
+  transform: rotate(-1.4deg);
+}
+
+.note-pink {
+  background: var(--note-pink);
+  transform: rotate(1.2deg) translateY(10px);
+}
+
+.note-pink .tape {
+  background-color: var(--tape-2);
+}
+
+.note-sage {
+  background: var(--note-sage);
+  transform: rotate(-0.8deg);
+}
+
+.note-sage .tape {
+  background-color: var(--tape-3);
+}
+
+.tentang-section {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 46px 0 62px;
+  text-align: center;
+  scroll-margin-top: 84px;
+}
+
+.tentang-section p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
 }
 
 /* ---------- Detail kenangan (sesuai contoh scrapbook) ---------- */
@@ -1493,7 +1694,7 @@ button.cover-polaroid:hover {
 /* ---------- Responsif ---------- */
 
 @media (max-width: 850px) {
-  .book-cover {
+  .book-cover-inner {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-align: center;
@@ -1502,6 +1703,19 @@ button.cover-polaroid:hover {
   .book-cover-copy {
     display: grid;
     justify-items: center;
+  }
+
+  .cover-actions {
+    justify-content: center;
+  }
+
+  .catatan-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 440px;
+  }
+
+  .note-pink {
+    transform: rotate(1.2deg);
   }
 
   .cover-title {
@@ -1523,6 +1737,16 @@ button.cover-polaroid:hover {
 
 }
 
+@media (max-width: 760px) {
+  .book-nav {
+    display: none;
+  }
+
+  .add-memory-long {
+    display: none;
+  }
+}
+
 @media (max-width: 620px) {
   .book-header {
     padding: 8px 14px;
@@ -1537,11 +1761,7 @@ button.cover-polaroid:hover {
     height: 30px;
   }
 
-  .book-nav-link {
-    display: none;
-  }
-
-  .book-cover {
+  .book-cover-inner {
     padding-top: 24px;
   }
 
@@ -1549,8 +1769,8 @@ button.cover-polaroid:hover {
     font-size: clamp(50px, 15vw, 68px);
   }
 
-  .cover-count {
-    font-size: 20px;
+  .cover-note {
+    font-size: 22px;
   }
 
   .album-heading {
@@ -1561,11 +1781,6 @@ button.cover-polaroid:hover {
 
   .album-heading h2 {
     font-size: 36px;
-  }
-
-  .album-search {
-    width: 100%;
-    min-height: 44px;
   }
 
   .polaroid-grid {
@@ -1616,12 +1831,17 @@ button.cover-polaroid:hover {
     font-size: 10px;
   }
 
-  .upload-card {
-    padding: 13px;
+  .upload-dialog {
+    padding: 14px;
   }
 
-  .photo-upload-heading h2 {
-    font-size: 24px;
+  .upload-dialog-head h2 {
+    font-size: 29px;
+  }
+
+  .catatan-section h2,
+  .tentang-section h2 {
+    font-size: 33px;
   }
 
   .upload-dropzone {
@@ -1633,16 +1853,6 @@ button.cover-polaroid:hover {
   .upload-icon {
     width: 35px;
     height: 35px;
-  }
-
-  .upload-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .upload-footer .primary-button {
-    align-self: flex-start;
-    min-height: 44px;
   }
 
   .lightbox-backdrop {

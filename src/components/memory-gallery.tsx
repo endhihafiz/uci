@@ -7,7 +7,6 @@ import {
   Camera,
   CornerDownRight,
   Download,
-  Gamepad2,
   Heart,
   ImagePlus,
   KeyRound,
@@ -15,7 +14,6 @@ import {
   MessageCircle,
   Play,
   Plus,
-  Search,
   Star,
   Trash2,
   Upload,
@@ -42,6 +40,12 @@ const IMAGE_TYPES = new Set([
   "image/gif",
 ]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
+
+const UPLOADER_CHOICES = ["Hapis", "Uci"] as const;
+type UploaderChoice = (typeof UPLOADER_CHOICES)[number];
+// Label lucu untuk kenangan yang ditempel tanpa mode admin.
+// Cukup ubah satu konstanta ini bila labelnya mau diganti.
+const MYSTERY_UPLOADER_LABEL = "Penempel Misterius";
 
 function formatCommentTimestamp(timestamp: string) {
   const date = new Date(timestamp);
@@ -571,6 +575,9 @@ function MemoryLightbox({
           </div>
           <div className="detail-meta">
             <span>{formatMemoryDate(memory)}</span>
+            {memory.uploader ? (
+              <span className="detail-pill">dari {memory.uploader}</span>
+            ) : null}
             {memory.category ? (
               <span className="detail-pill">{memory.category}</span>
             ) : null}
@@ -818,6 +825,35 @@ function MemoryLightbox({
   );
 }
 
+function UploaderChooser({
+  value,
+  onChange,
+}: {
+  value: UploaderChoice;
+  onChange: (value: UploaderChoice) => void;
+}) {
+  return (
+    <div className="form-field">
+      <span className="form-field-label" id="uploader-label">
+        Diunggah oleh
+      </span>
+      <div aria-labelledby="uploader-label" className="uploader-pills" role="group">
+        {UPLOADER_CHOICES.map((choice) => (
+          <button
+            aria-pressed={value === choice}
+            className={`uploader-pill${value === choice ? " is-active" : ""}`}
+            key={choice}
+            onClick={() => onChange(choice)}
+            type="button"
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
@@ -826,8 +862,7 @@ export function MemoryGallery() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoCaption, setVideoCaption] = useState("");
   const [caption, setCaption] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [total, setTotal] = useState(0);
+  const [uploaderChoice, setUploaderChoice] = useState<UploaderChoice>("Hapis");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
@@ -841,19 +876,10 @@ export function MemoryGallery() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
   const featuredMemory = memories[0];
-  const visibleMemories = useMemo(() => {
-    const query = searchTerm.trim().toLocaleLowerCase();
-    if (!query) return memories;
-    return memories.filter(
-      (memory) =>
-        memory.title.toLocaleLowerCase().includes(query) ||
-        memory.description.toLocaleLowerCase().includes(query),
-    );
-  }, [memories, searchTerm]);
   const monthGroups = useMemo(() => {
     const groups: { label: string; items: Memory[] }[] = [];
     const byLabel = new Map<string, Memory[]>();
-    for (const memory of visibleMemories) {
+    for (const memory of memories) {
       const label = memoryMonthLabel(memory);
       const existing = byLabel.get(label);
       if (existing) {
@@ -865,7 +891,7 @@ export function MemoryGallery() {
       }
     }
     return groups;
-  }, [visibleMemories]);
+  }, [memories]);
 
   const previews = useMemo(
     () => files.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -888,11 +914,12 @@ export function MemoryGallery() {
   }, [videoPreview]);
 
   useEffect(() => {
-    if (showPhotoUpload) {
-      document
-        .getElementById("photo-upload")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!showPhotoUpload) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowPhotoUpload(false);
     }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [showPhotoUpload]);
 
 
@@ -949,7 +976,6 @@ export function MemoryGallery() {
         if (queryError) {
           setError(queryError.message);
           setMemories(allMemories);
-          setTotal(allMemories.length);
           return;
         }
 
@@ -960,7 +986,6 @@ export function MemoryGallery() {
       }
 
       setMemories(allMemories);
-      setTotal(allMemories.length);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -968,7 +993,6 @@ export function MemoryGallery() {
           : "Foto-foto tidak dapat dimuat.",
       );
       setMemories(allMemories);
-      setTotal(allMemories.length);
     } finally {
       setLoading(false);
     }
@@ -1069,7 +1093,6 @@ export function MemoryGallery() {
       setMemories((current) =>
         current.filter((memory) => memory.id !== selected.id),
       );
-      setTotal((current) => Math.max(0, current - 1));
       setSelected(null);
       if (result.warning) toast.warning(result.warning);
       else toast.success("Foto dan komentarnya berhasil dihapus.");
@@ -1173,7 +1196,7 @@ export function MemoryGallery() {
       const saveResponse = await fetch("/api/admin/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: uploadPath, title }),
+        body: JSON.stringify({ path: uploadPath, title, uploader: uploaderChoice }),
       });
       const saveResult: { error?: string; warning?: string | null } =
         await saveResponse.json();
@@ -1258,13 +1281,24 @@ export function MemoryGallery() {
           caption.trim() ||
           file.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
           "Screenshot Roblox";
-        const { error: insertError } = await supabase.from("memories").insert({
+        const baseInsert = {
           title,
           description: "",
           image_url: imageUrl,
           category: "Hangout",
           is_favorite: false,
-        });
+        };
+        const uploader = adminMode ? uploaderChoice : MYSTERY_UPLOADER_LABEL;
+        let { error: insertError } = await supabase
+          .from("memories")
+          .insert({ ...baseInsert, uploader });
+        if (insertError) {
+          // Kolom uploader mungkin belum ditambahkan di database; unggahan
+          // tidak boleh gagal hanya karena atribusinya belum bisa disimpan.
+          ({ error: insertError } = await supabase
+            .from("memories")
+            .insert(baseInsert));
+        }
 
         if (insertError) {
           failures.push(
@@ -1298,7 +1332,7 @@ export function MemoryGallery() {
   return (
     <>
       <header className="book-header">
-        <a className="book-wordmark" href="#home">
+        <a className="book-wordmark" href="#atas">
           <svg aria-hidden="true" className="book-logo" viewBox="0 0 64 64">
             <g transform="rotate(-6 32 32)">
               <rect
@@ -1330,29 +1364,31 @@ export function MemoryGallery() {
             </g>
           </svg>
           <span>Our Little World</span>
+          <Heart aria-hidden="true" className="wordmark-heart" size={15} />
         </a>
-        <nav aria-label="Navigasi situs" className="book-actions">
-          <a className="book-nav-link" href="#album">
-            Album
+        <nav aria-label="Navigasi utama" className="book-nav">
+          <a className="book-nav-pill" href="#galeri">
+            Galeri
           </a>
-          <a
-            aria-label="Cari kenangan"
-            className="book-icon-button"
-            href="#memory-search"
-            title="Cari kenangan"
-          >
-            <Search size={19} />
+          <a className="book-nav-pill" href="#catatan">
+            Catatan
           </a>
+          <a className="book-nav-pill" href="#tentang">
+            Tentang kami
+          </a>
+        </nav>
+        <div className="book-actions">
           <button
-            aria-controls="photo-upload"
             aria-expanded={showPhotoUpload}
-            aria-label={showPhotoUpload ? "Tutup panel unggah" : "Tambah kenangan"}
-            className="book-icon-button"
+            aria-haspopup="dialog"
+            className="add-memory-button"
             onClick={() => setShowPhotoUpload((open) => !open)}
-            title={showPhotoUpload ? "Tutup panel unggah" : "Tambah kenangan"}
             type="button"
           >
-            {showPhotoUpload ? <X size={20} /> : <Plus size={20} />}
+            <Plus aria-hidden="true" size={18} />
+            <span>
+              Tambah <span className="add-memory-long">kenangan</span>
+            </span>
           </button>
           {adminMode ? (
             <button
@@ -1379,23 +1415,26 @@ export function MemoryGallery() {
               <KeyRound size={18} />
             </button>
           )}
-        </nav>
+        </div>
       </header>
 
-      <div className="page-wrap">
-        <section aria-label="Sampul buku kenangan" className="book-cover" id="home">
+      <section aria-label="Sampul buku kenangan" className="book-cover" id="atas">
+        <div className="book-cover-inner">
           <div className="book-cover-copy">
-            <span className="cover-eyebrow">
-              <Gamepad2 size={15} /> Buku kenangan kita berdua
-            </span>
-            <h1 className="cover-title">Our Little World</h1>
+            <h1 className="cover-title">
+              Buku kenangan <span className="cover-highlight">kita berdua</span>
+            </h1>
             <p className="cover-subtitle">
-              Foto-foto kecil penuh cerita dari petualangan kami berdua di
-              Roblox, ditempel satu-satu di buku ini.
+              Semua foto dan video main bareng terkumpul di satu buku. Tinggal
+              gulir ke bawah, setiap kenangan tampil besar lengkap dengan
+              tanggal dan ceritanya.
             </p>
-            <span className="cover-count">
-              {total} momen sudah ditempel di buku ini
-            </span>
+            <div className="cover-actions">
+              <a className="cover-cta" href="#galeri">
+                Lihat galerinya
+              </a>
+              <span className="cover-note">punya Hapis dan Uci</span>
+            </div>
           </div>
           {featuredMemory ? (
             <button
@@ -1435,6 +1474,14 @@ export function MemoryGallery() {
               <span className="cover-polaroid-caption">
                 {featuredMemory.title}
               </span>
+              <span className="cover-polaroid-meta">
+                <span>{formatMemoryDate(featuredMemory)}</span>
+                {featuredMemory.uploader ? (
+                  <span className="dari-pill">
+                    dari {featuredMemory.uploader}
+                  </span>
+                ) : null}
+              </span>
             </button>
           ) : (
             <div className="cover-polaroid cover-polaroid-empty">
@@ -1444,204 +1491,201 @@ export function MemoryGallery() {
               </span>
             </div>
           )}
-        </section>
+        </div>
+      </section>
 
-      <section
-        aria-labelledby="upload-title"
-        className="upload-section photo-upload-section"
-        hidden={!showPhotoUpload}
-        id="photo-upload"
-      >
-        <form className="upload-card photo-upload-card" id="photo-upload-form" onSubmit={uploadPhotos}>
-          <div className="photo-upload-heading">
-            <div>
-              <span className="eyebrow">Kenangan baru</span>
-              <h2 id="upload-title">Tambah foto</h2>
-            </div>
-            <button
-              aria-label="Tutup form tambah foto"
-              className="photo-upload-toggle"
-              onClick={() => setShowPhotoUpload(false)}
-              type="button"
-            >
-              <X size={15} />
-            </button>
-          </div>
-          <label className="upload-dropzone">
-            <input
-              accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-              aria-label="Pilih foto Roblox"
-              multiple
-              onChange={chooseFiles}
-              type="file"
-            />
-            <span className="upload-icon">
-              <ImagePlus size={20} />
-            </span>
-            <span className="upload-label">
-              <strong>
-                {files.length
-                  ? `${files.length} foto dipilih`
-                  : "Tempel foto Roblox kalian di sini"}
-              </strong>
-              <small>
-                JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto · hingga 6 foto
-              </small>
-            </span>
-            <span className="secondary-button">Pilih foto</span>
-          </label>
+      <div className="page-wrap">
 
-          {previews.length > 0 && (
-            <div aria-label="Pratinjau foto" className="upload-preview">
-              {previews.map(({ file, url }) => (
-                <div
-                  className="upload-preview-item"
-                  key={`${file.name}-${file.lastModified}`}
-                >
-                  {/* Local preview URLs are intentionally not passed through the remote image optimizer. */}
-                  <Image
-                    alt={file.name}
-                    height={96}
-                    src={url}
-                    unoptimized
-                    width={120}
-                  />
-                  <span>{file.name}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="upload-fields">
-            <label className="field-label">
-              Caption <span>(satu caption untuk foto yang dipilih)</span>
-              <input
-                className="field"
-                maxLength={120}
-                onChange={(event) => setCaption(event.target.value)}
-                placeholder="Misalnya: nyasar bareng di obby..."
-                value={caption}
-              />
-            </label>
-          </div>
-          <div className="upload-footer">
-            <span>
-              <span className="privacy-dot" /> Foto dapat dilihat publik; siapa
-              pun yang punya tautan bisa mengunggah.
-            </span>
-            <button
-              className="primary-button"
-              disabled={uploading}
-              type="submit"
-            >
-              <Upload size={15} /> {uploading ? "Mengunggah..." : "Tambah Foto"}
-            </button>
-          </div>
-        </form>
-      {adminMode && (
-        <form
-          aria-labelledby="video-upload-title"
-          className="upload-card photo-upload-card"
-          onSubmit={uploadVideo}
+      {showPhotoUpload && (
+        <div
+          className="upload-dialog-backdrop"
+          onClick={() => setShowPhotoUpload(false)}
+          role="presentation"
         >
-          <div className="photo-upload-heading">
-            <div>
-              <span className="eyebrow">Khusus admin</span>
-              <h2 id="video-upload-title">Tambah video</h2>
+          <section
+            aria-labelledby="upload-title"
+            aria-modal="true"
+            className="upload-dialog"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="upload-dialog-head">
+              <h2 id="upload-title">Tempel kenangan baru</h2>
+              <button
+                aria-label="Tutup formulir"
+                className="detail-close"
+                onClick={() => setShowPhotoUpload(false)}
+                type="button"
+              >
+                <X size={20} />
+              </button>
             </div>
-            <button
-              aria-label="Tutup form tambah video"
-              className="photo-upload-toggle"
-              onClick={() => setShowPhotoUpload(false)}
-              type="button"
-            >
-              <X size={15} />
-            </button>
-          </div>
-          <label className="upload-dropzone">
-              <input
-                accept="video/mp4,video/quicktime,video/webm"
-                aria-label="Pilih video Roblox"
-                onChange={chooseVideo}
-                type="file"
-              />
-              <span className="upload-icon">
-                <Video size={20} />
-              </span>
-              <span className="upload-label">
-                <strong>
-                  {videoFile ? videoFile.name : "Pilih video Roblox"}
-                </strong>
-                <small>
-                  MP4, MOV, WebM · maks. 50 MB · hanya terlihat saat mode admin
-                  aktif
-                </small>
-              </span>
-              <span className="secondary-button">Pilih video</span>
-            </label>
-            {videoPreview && (
-              <video
-                aria-label="Pratinjau video"
-                className="admin-video-preview"
-                controls
-                playsInline
-                preload="metadata"
-                src={videoPreview}
-              />
-            )}
-            <div className="upload-fields">
+            <form className="upload-form" onSubmit={uploadPhotos}>
               <label className="field-label">
-                Caption <span>(opsional)</span>
+                Caption
                 <input
                   className="field"
                   maxLength={120}
-                  onChange={(event) => setVideoCaption(event.target.value)}
-                  placeholder="Tulis caption untuk video ini..."
-                  value={videoCaption}
+                  onChange={(event) => setCaption(event.target.value)}
+                  placeholder="misalnya: mabar sampai tengah malam"
+                  value={caption}
                 />
               </label>
-            </div>
-            <div className="upload-footer">
-              <span>
-                <span className="privacy-dot" /> Video dapat ditonton publik
-                setelah ditambahkan.
-              </span>
+              {adminMode && (
+                <UploaderChooser
+                  onChange={setUploaderChoice}
+                  value={uploaderChoice}
+                />
+              )}
+              <div className="form-field">
+                <span className="form-field-label">Foto</span>
+                <label className="upload-dropzone">
+                  <input
+                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                    aria-label="Pilih foto Roblox"
+                    multiple
+                    onChange={chooseFiles}
+                    type="file"
+                  />
+                  <span className="upload-icon">
+                    <ImagePlus size={20} />
+                  </span>
+                  <span className="upload-label">
+                    <strong>
+                      {files.length
+                        ? `${files.length} foto dipilih`
+                        : "Tempel foto Roblox kalian di sini"}
+                    </strong>
+                    <small>
+                      JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto · hingga
+                      6 foto
+                    </small>
+                  </span>
+                  <span className="secondary-button">Pilih foto</span>
+                </label>
+              </div>
+
+              {previews.length > 0 && (
+                <div aria-label="Pratinjau foto" className="upload-preview">
+                  {previews.map(({ file, url }) => (
+                    <div
+                      className="upload-preview-item"
+                      key={`${file.name}-${file.lastModified}`}
+                    >
+                      {/* Local preview URLs are intentionally not passed through the remote image optimizer. */}
+                      <Image
+                        alt={file.name}
+                        height={96}
+                        src={url}
+                        unoptimized
+                        width={120}
+                      />
+                      <span>{file.name}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <p className="upload-privacy">
+                <span className="privacy-dot" /> Foto dapat dilihat publik;
+                siapa pun yang punya tautan bisa mengunggah.
+              </p>
               <button
-                className="primary-button"
-                disabled={uploadingVideo || !videoFile}
+                className="upload-submit"
+                disabled={uploading}
                 type="submit"
               >
-                <Upload size={15} />{" "}
-                {uploadingVideo ? "Mengunggah..." : "Simpan video"}
+                {uploading ? "Menempel..." : "Tempel ke buku"}
               </button>
-            </div>
-        </form>
+            </form>
+            {adminMode && (
+              <form
+                className="upload-form video-upload-form"
+                onSubmit={uploadVideo}
+              >
+                <div className="video-upload-head">
+                  <span className="eyebrow">Khusus admin</span>
+                  <h3>Tambah video</h3>
+                </div>
+                <label className="field-label">
+                  Caption <span>(opsional)</span>
+                  <input
+                    className="field"
+                    maxLength={120}
+                    onChange={(event) => setVideoCaption(event.target.value)}
+                    placeholder="Tulis caption untuk video ini..."
+                    value={videoCaption}
+                  />
+                </label>
+                <UploaderChooser
+                  onChange={setUploaderChoice}
+                  value={uploaderChoice}
+                />
+                <div className="form-field">
+                  <span className="form-field-label">Video</span>
+                  <label className="upload-dropzone">
+                    <input
+                      accept="video/mp4,video/quicktime,video/webm"
+                      aria-label="Pilih video Roblox"
+                      onChange={chooseVideo}
+                      type="file"
+                    />
+                    <span className="upload-icon">
+                      <Video size={20} />
+                    </span>
+                    <span className="upload-label">
+                      <strong>
+                        {videoFile ? videoFile.name : "Pilih video Roblox"}
+                      </strong>
+                      <small>
+                        MP4, MOV, WebM · maks. 50 MB · hanya terlihat saat mode
+                        admin aktif
+                      </small>
+                    </span>
+                    <span className="secondary-button">Pilih video</span>
+                  </label>
+                </div>
+                {videoPreview && (
+                  <video
+                    aria-label="Pratinjau video"
+                    className="admin-video-preview"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={videoPreview}
+                  />
+                )}
+                <p className="upload-privacy">
+                  <span className="privacy-dot" /> Video dapat ditonton publik
+                  setelah ditambahkan.
+                </p>
+                <button
+                  className="primary-button upload-video-submit"
+                  disabled={uploadingVideo || !videoFile}
+                  type="submit"
+                >
+                  <Upload size={15} />{" "}
+                  {uploadingVideo ? "Mengunggah..." : "Simpan video"}
+                </button>
+              </form>
+            )}
+          </section>
+        </div>
       )}
-      </section>
 
       <section
         aria-labelledby="gallery-title"
         className="album-section"
-        id="album"
+        id="galeri"
       >
         <div className="album-heading">
           <div>
-            <span className="cover-eyebrow">
-              <Camera size={14} /> Isi buku ini
-            </span>
-            <h2 id="gallery-title">Kenangan kita</h2>
-            <p>Ketuk satu polaroid untuk membukanya dan membaca komentarnya.</p>
+            <h2 id="gallery-title">Halaman-halaman kita</h2>
+            <p>
+              Urutan dari yang paling baru. Ketuk foto untuk melihatnya besar
+              dan membaca komentarnya.
+            </p>
           </div>
-          <label className="album-search" id="memory-search">
-            <Search aria-hidden="true" size={17} />
-            <input
-              aria-label="Cari nama atau caption kenangan"
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Cari kenangan"
-              type="search"
-              value={searchTerm}
-            />
-          </label>
         </div>
 
         {!configured ? (
@@ -1665,8 +1709,7 @@ export function MemoryGallery() {
             Membuka buku kenangan...
           </div>
         ) : memories.length ? (
-          visibleMemories.length ? (
-            monthGroups.map((group) => (
+          monthGroups.map((group) => (
               <div className="feed-month" key={group.label}>
                 <h3 className="feed-month-title">
                   <span>{group.label}</span>
@@ -1722,6 +1765,11 @@ export function MemoryGallery() {
                         <span className="polaroid-stamp">
                           {formatMemoryDate(memory)}
                         </span>
+                        {memory.uploader ? (
+                          <span className="dari-pill">
+                            dari {memory.uploader}
+                          </span>
+                        ) : null}
                         <MemoryCardStats memoryId={memory.id} />
                       </span>
                       {memory.category ? (
@@ -1732,13 +1780,6 @@ export function MemoryGallery() {
                 </div>
               </div>
             ))
-          ) : (
-            <div className="album-empty">
-              <Search size={22} />
-              <strong>Tidak ada kenangan yang cocok.</strong>
-              <span>Coba kata kunci lain, ya.</span>
-            </div>
-          )
         ) : (
           <div className="album-empty">
             <Camera size={24} />
@@ -1746,6 +1787,60 @@ export function MemoryGallery() {
             <span>Tempel foto pertama kalian lewat tombol tambah di kanan atas.</span>
           </div>
         )}
+      </section>
+
+      <section
+        aria-labelledby="catatan-title"
+        className="catatan-section"
+        id="catatan"
+      >
+        <h2 id="catatan-title">Kenapa terasa lebih ramah</h2>
+        <p className="catatan-intro">
+          Tema Netflix menyembunyikan foto di baris yang harus digeser ke
+          samping, dan banyak tombolnya baru muncul saat kursor lewat. Di
+          scrapbook, semuanya terbuka seperti membaca album.
+        </p>
+        <div className="catatan-grid">
+          <article className="sticky-note note-yellow">
+            <span aria-hidden="true" className="tape" />
+            <h3>Cukup gulir ke bawah</h3>
+            <p>
+              Tidak ada baris geser dan tidak ada foto yang tersembunyi.
+              Alurnya sama di HP dan laptop, seperti membaca diary dari
+              halaman terbaru.
+            </p>
+          </article>
+          <article className="sticky-note note-pink">
+            <span aria-hidden="true" className="tape" />
+            <h3>Cerita selalu terlihat</h3>
+            <p>
+              Tanggal, caption tulisan tangan, dan siapa yang mengunggah
+              tampil terus di bawah foto. Suka dan komentar juga tidak perlu
+              menunggu hover.
+            </p>
+          </article>
+          <article className="sticky-note note-sage">
+            <span aria-hidden="true" className="tape" />
+            <h3>Tombol besar, gampang diketuk</h3>
+            <p>
+              Filter dan tombol aksi ukurannya ramah jempol. Menambah
+              kenangan baru cukup satu tombol yang selalu ada di atas.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="tentang-title"
+        className="tentang-section"
+        id="tentang"
+      >
+        <h2 id="tentang-title">Tentang kami</h2>
+        <p>
+          Galeri kecil milik Hapis dan Uci, dua teman main yang sering foto
+          bareng di dalam game. Karena bingung mau kirim ke mana, foto dan
+          videonya dikumpulkan di sini, dan orang lain boleh ikut melihat.
+        </p>
       </section>
       </div>
 

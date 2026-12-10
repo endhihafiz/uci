@@ -13,9 +13,11 @@ const VIDEO_TYPES: Record<string, string> = {
 };
 const VIDEO_PATH_PATTERN = /^\d{4}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(mp4|mov|webm)$/i;
 
+const UPLOADER_NAMES = new Set(["Hapis", "Uci"]);
+
 async function readJson(request: NextRequest) {
   try {
-    return await request.json() as { path?: unknown; title?: unknown };
+    return await request.json() as { path?: unknown; title?: unknown; uploader?: unknown };
   } catch {
     return null;
   }
@@ -80,19 +82,50 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const uploader =
+    typeof body.uploader === "string" && UPLOADER_NAMES.has(body.uploader)
+      ? body.uploader
+      : null;
+
   const imageUrl = supabase.storage.from("memory-videos").getPublicUrl(body.path).data.publicUrl;
-  const { data: memory, error: insertError } = await supabase
-    .from("memories")
-    .insert({
-      title: body.title.trim(),
-      description: "",
-      image_url: imageUrl,
-      media_type: "video",
-      category: "Hangout",
-      is_favorite: false,
-    })
-    .select("*")
-    .single();
+  const baseInsert = {
+    title: body.title.trim(),
+    description: "",
+    image_url: imageUrl,
+    media_type: "video",
+    category: "Hangout",
+    is_favorite: false,
+  };
+
+  let insertResult = uploader
+    ? await supabase
+        .from("memories")
+        .insert({ ...baseInsert, uploader })
+        .select("*")
+        .single()
+    : await supabase
+        .from("memories")
+        .insert(baseInsert)
+        .select("*")
+        .single();
+
+  // Kolom uploader mungkin belum ditambahkan di database; simpan tanpa atribusi
+  // daripada menggagalkan unggahan video.
+  if (
+    insertResult.error &&
+    uploader &&
+    (insertResult.error.code === "PGRST204" ||
+      insertResult.error.code === "42703" ||
+      /uploader/i.test(insertResult.error.message ?? ""))
+  ) {
+    insertResult = await supabase
+      .from("memories")
+      .insert(baseInsert)
+      .select("*")
+      .single();
+  }
+
+  const { data: memory, error: insertError } = insertResult;
 
   if (insertError) {
     const { error: cleanupError } = await supabase.storage.from("memory-videos").remove([body.path]);

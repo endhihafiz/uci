@@ -7,6 +7,7 @@ create table if not exists public.memories (
   image_url text not null,
   media_type text not null default 'image' check (media_type in ('image', 'video')),
   category text not null default 'Hangout',
+  uploader text,
   memory_date date not null default current_date,
   is_favorite boolean not null default false,
   created_at timestamptz not null default now()
@@ -18,6 +19,11 @@ alter table public.memories
 alter table public.memories
   add column if not exists media_type text not null default 'image'
   check (media_type in ('image', 'video'));
+
+-- Nama penempel kenangan: 'Hapis' atau 'Uci' untuk unggahan mode admin,
+-- label anonim untuk unggahan publik, NULL untuk kenangan lama.
+alter table public.memories
+  add column if not exists uploader text;
 
 create index if not exists memories_memory_date_idx
   on public.memories (memory_date desc);

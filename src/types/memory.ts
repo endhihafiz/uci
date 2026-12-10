@@ -5,6 +5,7 @@ export type Memory = {
   image_url: string;
   media_type: "image" | "video";
   category: string;
+  uploader?: string | null;
   memory_date: string;
   is_favorite: boolean;
   created_at: string;
