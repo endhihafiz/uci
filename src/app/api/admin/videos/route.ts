@@ -15,9 +15,27 @@ const VIDEO_PATH_PATTERN = /^\d{4}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89
 
 const UPLOADER_NAMES = new Set(["Hapis", "Uci"]);
 
+const MAX_CATEGORY_LENGTH = 24;
+const DEFAULT_CATEGORY = "Main Bareng";
+const LEGACY_CATEGORY = "Hangout";
+
+// Samakan aturan label kategori dengan sisi klien: buang karakter
+// kontrol dan kurung siku, rapikan spasi berlebih, batasi 24 karakter.
+// Nilai yang tidak valid atau kosong memakai kategori bawaan.
+function sanitizeCategory(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_CATEGORY;
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_CATEGORY_LENGTH)
+    .trim();
+  return cleaned || DEFAULT_CATEGORY;
+}
+
 async function readJson(request: NextRequest) {
   try {
-    return await request.json() as { path?: unknown; title?: unknown; uploader?: unknown };
+    return await request.json() as { path?: unknown; title?: unknown; uploader?: unknown; category?: unknown };
   } catch {
     return null;
   }
@@ -87,42 +105,45 @@ export async function POST(request: NextRequest) {
       ? body.uploader
       : null;
 
+  const category = sanitizeCategory(body.category);
   const imageUrl = supabase.storage.from("memory-videos").getPublicUrl(body.path).data.publicUrl;
-  const baseInsert = {
+  const baseFields = {
     title: body.title.trim(),
     description: "",
     image_url: imageUrl,
     media_type: "video",
-    category: "Hangout",
     is_favorite: false,
   };
 
-  let insertResult = uploader
-    ? await supabase
-        .from("memories")
-        .insert({ ...baseInsert, uploader })
-        .select("*")
-        .single()
-    : await supabase
-        .from("memories")
-        .insert(baseInsert)
-        .select("*")
-        .single();
+  // Kategori pilihan dicoba lebih dulu; bila database masih menolaknya,
+  // mundur ke nilai kategori lama. Kolom uploader juga mungkin belum
+  // ditambahkan di database, jadi tiap kategori dicoba dengan dan tanpa
+  // atribusi — unggahan video tidak boleh gagal hanya karena labelnya
+  // belum bisa disimpan.
+  const categoryAttempts =
+    category === LEGACY_CATEGORY ? [category] : [category, LEGACY_CATEGORY];
+  const insertAttempts: Record<string, unknown>[] = [];
+  for (const attemptCategory of categoryAttempts) {
+    if (uploader) {
+      insertAttempts.push({
+        ...baseFields,
+        category: attemptCategory,
+        uploader,
+      });
+    }
+    insertAttempts.push({ ...baseFields, category: attemptCategory });
+  }
 
-  // Kolom uploader mungkin belum ditambahkan di database; simpan tanpa atribusi
-  // daripada menggagalkan unggahan video.
-  if (
-    insertResult.error &&
-    uploader &&
-    (insertResult.error.code === "PGRST204" ||
-      insertResult.error.code === "42703" ||
-      /uploader/i.test(insertResult.error.message ?? ""))
+  const insertMemory = (payload: Record<string, unknown>) =>
+    supabase.from("memories").insert(payload).select("*").single();
+
+  let insertResult = await insertMemory(insertAttempts[0]);
+  for (
+    let index = 1;
+    insertResult.error && index < insertAttempts.length;
+    index += 1
   ) {
-    insertResult = await supabase
-      .from("memories")
-      .insert(baseInsert)
-      .select("*")
-      .single();
+    insertResult = await insertMemory(insertAttempts[index]);
   }
 
   const { data: memory, error: insertError } = insertResult;

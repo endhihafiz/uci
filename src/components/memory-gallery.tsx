@@ -47,6 +47,45 @@ type UploaderChoice = (typeof UPLOADER_CHOICES)[number];
 // Cukup ubah satu konstanta ini bila labelnya mau diganti.
 const MYSTERY_UPLOADER_LABEL = "Penempel Misterius";
 
+const CATEGORY_CHOICES = [
+  "Main Bareng",
+  "Foto Bareng",
+  "Jalan-jalan",
+  "Momen Lucu",
+  "Tempat Bagus",
+] as const;
+const CUSTOM_CATEGORY = "Lainnya…";
+const DEFAULT_CATEGORY = "Main Bareng";
+// Nilai kategori lama yang tersimpan di database; ditampilkan sebagai
+// "Main Bareng" lewat pemetaan saat tampil, tanpa migrasi data.
+const LEGACY_CATEGORY = "Hangout";
+const MAX_CATEGORY_LENGTH = 24;
+
+// Bersihkan label kategori bebas: buang karakter kontrol dan kurung siku,
+// rapikan spasi berlebih, lalu batasi panjangnya. Kosong berarti bawaan.
+function sanitizeCategoryLabel(raw: string): string {
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_CATEGORY_LENGTH)
+    .trim();
+  return cleaned || DEFAULT_CATEGORY;
+}
+
+function resolveCategory(choice: string, custom: string): string {
+  return choice === CUSTOM_CATEGORY
+    ? sanitizeCategoryLabel(custom)
+    : choice;
+}
+
+function displayCategory(
+  category: string | null | undefined,
+): string | null {
+  if (!category) return null;
+  return category === LEGACY_CATEGORY ? DEFAULT_CATEGORY : category;
+}
+
 function formatCommentTimestamp(timestamp: string) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "Waktu tidak valid";
@@ -631,8 +670,10 @@ function MemoryLightbox({
             {memory.uploader ? (
               <span className="detail-pill">dari {memory.uploader}</span>
             ) : null}
-            {memory.category ? (
-              <span className="detail-pill">{memory.category}</span>
+            {displayCategory(memory.category) ? (
+              <span className="detail-pill">
+                {displayCategory(memory.category)}
+              </span>
             ) : null}
             {memory.media_type === "video" && <span>Video</span>}
           </div>
@@ -908,6 +949,53 @@ function UploaderChooser({
   );
 }
 
+function CategoryChooser({
+  value,
+  custom,
+  onChange,
+  onCustomChange,
+}: {
+  value: string;
+  custom: string;
+  onChange: (value: string) => void;
+  onCustomChange: (value: string) => void;
+}) {
+  return (
+    <div className="form-field">
+      <span className="form-field-label" id="category-label">
+        Kategori
+      </span>
+      <div
+        aria-labelledby="category-label"
+        className="uploader-pills"
+        role="group"
+      >
+        {[...CATEGORY_CHOICES, CUSTOM_CATEGORY].map((choice) => (
+          <button
+            aria-pressed={value === choice}
+            className={`uploader-pill${value === choice ? " is-active" : ""}`}
+            key={choice}
+            onClick={() => onChange(choice)}
+            type="button"
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+      {value === CUSTOM_CATEGORY && (
+        <input
+          aria-label="Kategori buatan sendiri"
+          className="field"
+          maxLength={MAX_CATEGORY_LENGTH}
+          onChange={(event) => onCustomChange(event.target.value)}
+          placeholder="Tulis kategorimu sendiri..."
+          value={custom}
+        />
+      )}
+    </div>
+  );
+}
+
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
@@ -917,6 +1005,10 @@ export function MemoryGallery() {
   const [videoCaption, setVideoCaption] = useState("");
   const [caption, setCaption] = useState("");
   const [uploaderChoice, setUploaderChoice] = useState<UploaderChoice>("Hapis");
+  const [categoryChoice, setCategoryChoice] =
+    useState<string>(DEFAULT_CATEGORY);
+  const [customCategory, setCustomCategory] = useState("");
+  const chosenCategory = resolveCategory(categoryChoice, customCategory);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
@@ -1465,7 +1557,12 @@ export function MemoryGallery() {
       const saveResponse = await fetch("/api/admin/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: uploadPath, title, uploader: uploaderChoice }),
+        body: JSON.stringify({
+          path: uploadPath,
+          title,
+          uploader: uploaderChoice,
+          category: chosenCategory,
+        }),
       });
       const saveResult: { error?: string; warning?: string | null } =
         await saveResponse.json();
@@ -1550,23 +1647,30 @@ export function MemoryGallery() {
           caption.trim() ||
           file.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
           "Screenshot Roblox";
-        const baseInsert = {
+        const baseFields = {
           title,
           description: "",
           image_url: imageUrl,
-          category: "Hangout",
           is_favorite: false,
         };
         const uploader = adminMode ? uploaderChoice : MYSTERY_UPLOADER_LABEL;
-        let { error: insertError } = await supabase
-          .from("memories")
-          .insert({ ...baseInsert, uploader });
-        if (insertError) {
-          // Kolom uploader mungkin belum ditambahkan di database; unggahan
-          // tidak boleh gagal hanya karena atribusinya belum bisa disimpan.
+        // Kategori pilihan dicoba lebih dulu. Database mungkin masih
+        // menolak kategori selain nilai lama, dan kolom uploader mungkin
+        // belum ditambahkan; coba kombinasi dari yang paling lengkap
+        // sampai yang paling dasar agar unggahan tidak gagal karenanya.
+        // Label pilihan tersimpan begitu kebijakan database diperbarui.
+        const insertAttempts = [
+          { ...baseFields, category: chosenCategory, uploader },
+          { ...baseFields, category: chosenCategory },
+          { ...baseFields, category: LEGACY_CATEGORY, uploader },
+          { ...baseFields, category: LEGACY_CATEGORY },
+        ];
+        let insertError: { message: string } | null = null;
+        for (const attempt of insertAttempts) {
           ({ error: insertError } = await supabase
             .from("memories")
-            .insert(baseInsert));
+            .insert(attempt));
+          if (!insertError) break;
         }
 
         if (insertError) {
@@ -1828,6 +1932,12 @@ export function MemoryGallery() {
                   value={caption}
                 />
               </label>
+              <CategoryChooser
+                custom={customCategory}
+                onChange={setCategoryChoice}
+                onCustomChange={setCustomCategory}
+                value={categoryChoice}
+              />
               {adminMode && (
                 <UploaderChooser
                   onChange={setUploaderChoice}
@@ -1914,6 +2024,12 @@ export function MemoryGallery() {
                     value={videoCaption}
                   />
                 </label>
+                <CategoryChooser
+                  custom={customCategory}
+                  onChange={setCategoryChoice}
+                  onCustomChange={setCustomCategory}
+                  value={categoryChoice}
+                />
                 <UploaderChooser
                   onChange={setUploaderChoice}
                   value={uploaderChoice}
@@ -2073,8 +2189,10 @@ export function MemoryGallery() {
                           onVisible={ensureLikeState}
                         />
                       </span>
-                      {memory.category ? (
-                        <span className="polaroid-tag">{memory.category}</span>
+                      {displayCategory(memory.category) ? (
+                        <span className="polaroid-tag">
+                          {displayCategory(memory.category)}
+                        </span>
                       ) : null}
                     </button>
                   ))}

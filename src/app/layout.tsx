@@ -40,10 +40,15 @@ export default function RootLayout({
         <main className="site-main">{children}</main>
         <Toaster theme="light" position="bottom-right" richColors />
         <footer className="site-footer">
-          <span>
-            Uciii <span aria-hidden="true">✦</span> Hapiss
-          </span>
-          <span>GG, sampai ketemu di permabaran berikutnya</span>
+          <span className="site-footer-name">Our Little World</span>
+          <p>
+            Buku kenangan digital milik Hapis &amp; Uci — isinya foto-foto
+            hasil main bareng yang sayang kalau cuma mengendap di galeri HP.
+          </p>
+          <p>
+            Sampai ketemu di sesi main berikutnya — jangan lupa, foto dulu
+            sebelum jalan lagi!
+          </p>
         </footer>
       </body>
     </html>

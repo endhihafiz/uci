@@ -49,7 +49,7 @@ create policy "Anyone can add memories"
     char_length(title) between 1 and 120
     and char_length(description) <= 2000
     and media_type = 'image'
-    and category = 'Hangout'
+    and char_length(btrim(category)) between 1 and 24
     and is_favorite = false
     and memory_date <= current_date
     and image_url ~ '^https://[^/]+/storage/v1/object/public/memories/.+$'
