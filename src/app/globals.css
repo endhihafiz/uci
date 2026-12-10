@@ -397,6 +397,25 @@ button.cover-polaroid:hover {
   object-fit: cover;
 }
 
+/* Rotasi sampul: dua slide ditumpuk dalam satu sel grid di dalam bingkai
+   yang sama; hanya opacity isinya yang memudar silang (bingkai, selotip,
+   dan kemiringan tidak ikut bergerak). */
+.cover-polaroid-stack {
+  display: grid;
+}
+
+.cover-slide {
+  display: block;
+  grid-area: 1 / 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 800ms ease;
+}
+
+.cover-slide.is-active {
+  opacity: 1;
+}
+
 .cover-polaroid-caption {
   display: block;
   overflow: hidden;

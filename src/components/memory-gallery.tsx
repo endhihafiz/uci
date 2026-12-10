@@ -996,6 +996,265 @@ function CategoryChooser({
   );
 }
 
+const COVER_ROTATE_MS = 5000;
+const COVER_SIZES = "(max-width: 700px) 88vw, 430px";
+
+// Muat + dekode rendisi persis yang ditampilkan polaroid sampul, supaya
+// foto pengganti sudah siap sebelum crossfade dimulai (tanpa kedip kosong).
+function preloadCoverImage(memory: Memory): Promise<void> {
+  const { props } = getImageProps({
+    alt: "",
+    fill: true,
+    sizes: COVER_SIZES,
+    src: memory.image_url,
+  });
+  const preloader = new window.Image();
+  if (props.srcSet) preloader.srcset = props.srcSet;
+  if (props.sizes) preloader.sizes = props.sizes;
+  preloader.src = props.src;
+  return preloader
+    .decode()
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
+// Polaroid sampul. Bila ada minimal dua foto, foto berganti acak dengan
+// crossfade halus; selain itu tampil statis persis seperti sebelumnya
+// (kenangan terbaru, bisa berupa video). Bingkai, selotip, kemiringan,
+// dan parallax tidak disentuh — yang memudar hanya isi dua lapisan slide.
+function CoverPolaroid({
+  fallback,
+  onOpen,
+  paused,
+  pool,
+}: {
+  fallback: Memory;
+  onOpen: (memory: Memory) => void;
+  paused: boolean;
+  pool: Memory[];
+}) {
+  const rotating = pool.length >= 2;
+  const poolKey = pool.map((memory) => memory.id).join(",");
+  const [slots, setSlots] = useState<(Memory | null)[]>(() => [
+    pool[0] ?? fallback,
+    null,
+  ]);
+  const [activeSlot, setActiveSlot] = useState(0);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden,
+  );
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const frameRef = useRef<HTMLButtonElement | null>(null);
+  const poolRef = useRef(pool);
+  const activeSlotRef = useRef(0);
+  const slotsRef = useRef(slots);
+
+  // Cerminkan nilai terbaru ke ref setelah render, agar loop rotasi di
+  // dalam effect selalu membaca keadaan terkini tanpa render ulang.
+  useEffect(() => {
+    poolRef.current = pool;
+    activeSlotRef.current = activeSlot;
+    slotsRef.current = slots;
+  });
+
+  // Daftar foto berubah (unggah/hapus): mulai lagi dari foto terbaru.
+  const [shownPoolKey, setShownPoolKey] = useState(poolKey);
+  if (shownPoolKey !== poolKey) {
+    setShownPoolKey(poolKey);
+    setSlots([pool[0] ?? fallback, null]);
+    setActiveSlot(0);
+  }
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (event: MediaQueryListEvent) =>
+      setReducedMotion(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    const element = frameRef.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [rotating]);
+
+  const canRotate =
+    rotating && !reducedMotion && !paused && inView && tabVisible;
+
+  useEffect(() => {
+    if (!canRotate) return;
+    let cancelled = false;
+    let busy = false;
+    let flipFrame = 0;
+
+    // Pilih foto berikutnya (tidak pernah yang sedang tampil) dan mulai
+    // muat/dekode jauh sebelum waktunya berganti.
+    let prepared: { memory: Memory; ready: Promise<void> } | null = null;
+    const prepareNext = (excludeId: string | undefined) => {
+      const candidates = poolRef.current.filter(
+        (memory) => memory.id !== excludeId,
+      );
+      if (!candidates.length) {
+        prepared = null;
+        return;
+      }
+      const pick =
+        candidates[Math.floor(Math.random() * candidates.length)];
+      prepared = { memory: pick, ready: preloadCoverImage(pick) };
+    };
+
+    const currentDisplayed = () =>
+      slotsRef.current[activeSlotRef.current] ?? undefined;
+    prepareNext(currentDisplayed()?.id);
+
+    const interval = window.setInterval(() => {
+      if (busy) return;
+      if (!prepared) {
+        prepareNext(currentDisplayed()?.id);
+        return;
+      }
+      const next = prepared;
+      prepared = null;
+      busy = true;
+      void next.ready.then(() => {
+        if (cancelled) return;
+        const hidden = activeSlotRef.current === 0 ? 1 : 0;
+        setSlots((previous) => {
+          const copy = [...previous];
+          copy[hidden] = next.memory;
+          return copy;
+        });
+        // Dua frame jeda: lapisan tersembunyi sempat menggambar foto baru
+        // pada opacity 0 dulu, baru crossfade dimulai.
+        flipFrame = window.requestAnimationFrame(() => {
+          flipFrame = window.requestAnimationFrame(() => {
+            busy = false;
+            if (cancelled) return;
+            setActiveSlot(hidden);
+            prepareNext(next.memory.id);
+          });
+        });
+      });
+    }, COVER_ROTATE_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      if (flipFrame) window.cancelAnimationFrame(flipFrame);
+    };
+  }, [canRotate, poolKey]);
+
+  if (!rotating) {
+    return (
+      <button
+        aria-label={`Lihat kenangan: ${fallback.title}`}
+        className="cover-polaroid"
+        onClick={() => onOpen(fallback)}
+        ref={frameRef}
+        type="button"
+      >
+        <span aria-hidden="true" className="tape" />
+        <span className="cover-polaroid-media">
+          {fallback.media_type === "video" ? (
+            <video
+              aria-hidden="true"
+              muted
+              playsInline
+              preload="metadata"
+              src={fallback.image_url}
+            />
+          ) : (
+            <Image
+              alt=""
+              fill
+              preload
+              sizes={COVER_SIZES}
+              src={fallback.image_url}
+            />
+          )}
+          {fallback.media_type === "video" && (
+            <span className="polaroid-play">
+              <Play fill="currentColor" size={20} />
+            </span>
+          )}
+        </span>
+        <span className="cover-polaroid-caption">{fallback.title}</span>
+        <span className="cover-polaroid-meta">
+          <span>{formatMemoryDate(fallback)}</span>
+          {fallback.uploader ? (
+            <span className="dari-pill">dari {fallback.uploader}</span>
+          ) : null}
+        </span>
+      </button>
+    );
+  }
+
+  const displayed = slots[activeSlot] ?? pool[0];
+
+  return (
+    <button
+      aria-label={`Lihat kenangan: ${displayed.title}`}
+      className="cover-polaroid"
+      onClick={() => onOpen(displayed)}
+      ref={frameRef}
+      type="button"
+    >
+      <span aria-hidden="true" className="tape" />
+      <span className="cover-polaroid-stack">
+        {slots.map((slotMemory, index) =>
+          slotMemory ? (
+            <span
+              aria-hidden={index !== activeSlot}
+              className={`cover-slide${index === activeSlot ? " is-active" : ""}`}
+              key={index}
+            >
+              <span className="cover-polaroid-media">
+                <Image
+                  alt=""
+                  fill
+                  preload={index === 0}
+                  sizes={COVER_SIZES}
+                  src={slotMemory.image_url}
+                />
+              </span>
+              <span className="cover-polaroid-caption">
+                {slotMemory.title}
+              </span>
+              <span className="cover-polaroid-meta">
+                <span>{formatMemoryDate(slotMemory)}</span>
+                {slotMemory.uploader ? (
+                  <span className="dari-pill">
+                    dari {slotMemory.uploader}
+                  </span>
+                ) : null}
+              </span>
+            </span>
+          ) : null,
+        )}
+      </span>
+    </button>
+  );
+}
+
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
@@ -1024,6 +1283,14 @@ export function MemoryGallery() {
   const coverRef = useRef<HTMLElement | null>(null);
   const revealObserverRef = useRef<IntersectionObserver | null>(null);
   const featuredMemory = memories[0];
+  // Kolam rotasi sampul: foto saja (tanpa video), maksimal 12 terbaru.
+  const coverPool = useMemo(
+    () =>
+      memories
+        .filter((memory) => memory.media_type === "image")
+        .slice(0, 12),
+    [memories],
+  );
   const monthGroups = useMemo(() => {
     const groups: { label: string; items: Memory[] }[] = [];
     const byLabel = new Map<string, Memory[]>();
@@ -1841,49 +2108,14 @@ export function MemoryGallery() {
             </div>
           </div>
           {featuredMemory ? (
-            <button
-              aria-label={`Lihat kenangan: ${featuredMemory.title}`}
-              className="cover-polaroid"
-              onClick={() => setSelected(featuredMemory)}
-              type="button"
-            >
-              <span aria-hidden="true" className="tape" />
-              <span className="cover-polaroid-media">
-                {featuredMemory.media_type === "video" ? (
-                  <video
-                    aria-hidden="true"
-                    muted
-                    playsInline
-                    preload="metadata"
-                    src={featuredMemory.image_url}
-                  />
-                ) : (
-                  <Image
-                    alt=""
-                    fill
-                    preload
-                    sizes="(max-width: 700px) 88vw, 430px"
-                    src={featuredMemory.image_url}
-                  />
-                )}
-                {featuredMemory.media_type === "video" && (
-                  <span className="polaroid-play">
-                    <Play fill="currentColor" size={20} />
-                  </span>
-                )}
-              </span>
-              <span className="cover-polaroid-caption">
-                {featuredMemory.title}
-              </span>
-              <span className="cover-polaroid-meta">
-                <span>{formatMemoryDate(featuredMemory)}</span>
-                {featuredMemory.uploader ? (
-                  <span className="dari-pill">
-                    dari {featuredMemory.uploader}
-                  </span>
-                ) : null}
-              </span>
-            </button>
+            <CoverPolaroid
+              fallback={featuredMemory}
+              onOpen={setSelected}
+              paused={
+                selected !== null || showPhotoUpload || showAdminDialog
+              }
+              pool={coverPool}
+            />
           ) : (
             <div className="cover-polaroid cover-polaroid-empty">
               <span aria-hidden="true" className="tape" />
