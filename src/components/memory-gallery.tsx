@@ -16,11 +16,9 @@ import {
   Play,
   Plus,
   Search,
-  Send,
   Star,
   Trash2,
   Upload,
-  UserRound,
   Video,
   X,
 } from "lucide-react";
@@ -93,7 +91,7 @@ function formatMemoryDate(memory: Memory) {
 
 function memoryMonthLabel(memory: Memory) {
   const date = memoryDisplayDate(memory);
-  if (!date) return "Tanpa tanggal";
+  if (!date) return "Tanggal tidak tercatat";
   return new Intl.DateTimeFormat("id-ID", {
     month: "long",
     year: "numeric",
@@ -187,7 +185,6 @@ function MemoryLightbox({
   const [likeCount, setLikeCount] = useState(0);
   const [liked, setLiked] = useState(false);
   const [likeBusy, setLikeBusy] = useState(false);
-  const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<MemoryComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState("");
@@ -434,8 +431,10 @@ function MemoryLightbox({
     }
   }
 
-  function toggleComments() {
-    setShowComments((current) => !current);
+  function scrollToComments() {
+    document
+      .getElementById("lightbox-comments")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function downloadOriginal() {
@@ -528,16 +527,27 @@ function MemoryLightbox({
       <section
         aria-label={memory.title}
         aria-modal="true"
-        className={`lightbox lightbox-panel-enter${showComments ? " lightbox-comments-open" : ""}`}
+        className="lightbox lightbox-panel-enter"
         onClick={(event) => event.stopPropagation()}
         role="dialog"
       >
-        <div className="lightbox-media-column">
-          <div className="lightbox-photo">
+        <div className="detail-head">
+          <h2 className="detail-caption">{memory.title}</h2>
+          <button
+            aria-label="Tutup detail"
+            className="detail-close"
+            onClick={onClose}
+            type="button"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="detail-scroll">
+          <div className="detail-media">
             {memory.media_type === "video" ? (
               <video
                 aria-label={memory.title}
-                className="lightbox-video"
+                className="detail-video"
                 controls
                 playsInline
                 preload="metadata"
@@ -548,138 +558,107 @@ function MemoryLightbox({
                 alt={memory.title}
                 fill
                 preload
-                sizes="(max-width: 700px) 100vw, 75vw"
+                sizes="(max-width: 620px) calc(100vw - 68px), 524px"
                 src={memory.image_url}
                 unoptimized
               />
             )}
-            <button
-              aria-label="Tutup kenangan"
-              className="lightbox-close"
-              onClick={onClose}
-              type="button"
-            >
-              <X size={19} />
-            </button>
-            <div
-              className={`lightbox-memory-info${memory.media_type === "video" ? " lightbox-memory-info-video" : ""}`}
-            >
-              <strong>{memory.title}</strong>
-              {memory.description && memory.description !== memory.title && (
-                <p>{memory.description}</p>
-              )}
-            </div>
+            {memory.is_favorite && (
+              <span className="detail-fav" title="Favorit">
+                <Star fill="currentColor" size={13} />
+              </span>
+            )}
           </div>
-          <aside aria-label="Aksi kenangan" className="lightbox-actions">
-            <button
-              aria-label="Kenangan sebelumnya"
-              className="lightbox-action-button"
-              onClick={() => onMove(-1)}
-              type="button"
-            >
-              <span className="lightbox-action-icon">
-                <ArrowLeft size={20} />
-              </span>
-              <span className="lightbox-action-label">Sebelum</span>
-            </button>
-            <button
-              aria-label="Kenangan berikutnya"
-              className="lightbox-action-button"
-              onClick={() => onMove(1)}
-              type="button"
-            >
-              <span className="lightbox-action-icon">
-                <ArrowRight size={20} />
-              </span>
-              <span className="lightbox-action-label">Berikut</span>
-            </button>
+          <div className="detail-meta">
+            <span>{formatMemoryDate(memory)}</span>
+            {memory.category ? (
+              <span className="detail-pill">{memory.category}</span>
+            ) : null}
+            {memory.media_type === "video" && <span>Video</span>}
+          </div>
+          {memory.description && memory.description !== memory.title && (
+            <p className="detail-description">{memory.description}</p>
+          )}
+          <div className="detail-actions">
             <button
               aria-label={liked ? "Batal menyukai kenangan" : "Sukai kenangan"}
               aria-pressed={liked}
-              className={`lightbox-action-button lightbox-like${liked ? " is-liked" : ""}`}
+              className={`detail-action detail-like${liked ? " is-liked" : ""}`}
               disabled={likeBusy}
               onClick={() => void toggleLike()}
               type="button"
             >
-              <span className="lightbox-action-icon">
-                <Heart fill={liked ? "currentColor" : "none"} size={25} />
-              </span>
-              <span className="lightbox-action-count">
-                {likeCount.toLocaleString("id-ID")}
-              </span>
+              <Heart fill={liked ? "currentColor" : "none"} size={18} />
+              <span>{likeCount.toLocaleString("id-ID")}</span>
             </button>
             <button
-              aria-controls="lightbox-comments"
-              aria-expanded={showComments}
-              aria-label={`${showComments ? "Sembunyikan" : "Tampilkan"} komentar, ${comments.length} komentar`}
-              className="lightbox-action-button"
-              onClick={toggleComments}
+              aria-label={`Lihat komentar, ${comments.length} komentar`}
+              className="detail-action"
+              onClick={scrollToComments}
               type="button"
             >
-              <span className="lightbox-action-icon">
-                <MessageCircle size={23} />
-              </span>
-              <span className="lightbox-action-count">
-                {comments.length.toLocaleString("id-ID")}
-              </span>
+              <MessageCircle size={18} />
+              <span>{comments.length.toLocaleString("id-ID")}</span>
             </button>
             <button
               aria-label={
                 memory.media_type === "video" ? "Unduh video" : "Unduh foto"
               }
-              className="lightbox-action-button"
+              className="detail-action"
               disabled={downloading}
               onClick={() => void downloadOriginal()}
               type="button"
             >
-              <span className="lightbox-action-icon">
-                <Download size={22} />
-              </span>
-              <span className="lightbox-action-label">
-                {downloading ? "Mengunduh" : "Unduh"}
-              </span>
+              <Download size={17} />
+              <span>{downloading ? "Mengunduh" : "Unduh"}</span>
             </button>
             {adminMode && (
               <button
                 aria-label={
                   memory.media_type === "video" ? "Hapus video" : "Hapus foto"
                 }
-                className="lightbox-action-button lightbox-delete-action"
+                className="detail-action detail-delete"
                 disabled={deletingPhoto}
                 onClick={onDeletePhoto}
                 type="button"
               >
-                <span className="lightbox-action-icon">
-                  <Trash2 size={20} />
-                </span>
-                <span className="lightbox-action-label">
-                  {deletingPhoto ? "Menghapus" : "Hapus"}
-                </span>
+                <Trash2 size={16} />
+                <span>{deletingPhoto ? "Menghapus" : "Hapus"}</span>
               </button>
             )}
-          </aside>
-        </div>
-        {showComments && (
-          <button
-            aria-label="Tutup kolom komentar"
-            className="lightbox-comments-dismiss"
-            onClick={() => setShowComments(false)}
-            type="button"
-          />
-        )}
-        <aside
-          className={`lightbox-copy${showComments ? " lightbox-copy-open" : ""}`}
-          id="lightbox-comments"
-        >
-          <section aria-label="Komentar Foto" className="lightbox-comments">
-            <header className="lightbox-comments-heading">
-              <div>
-                <h2>{memory.title}</h2>
-                <h3 id="lightbox-comments-title" tabIndex={-1}>
-                  Komentar <span>{comments.length}</span>
-                </h3>
-              </div>
-            </header>
+          </div>
+          <nav aria-label="Navigasi kenangan" className="detail-nav">
+            <button
+              aria-label="Kenangan sebelumnya"
+              className="detail-nav-button"
+              onClick={() => onMove(-1)}
+              type="button"
+            >
+              <ArrowLeft size={16} />
+              <span>Sebelum</span>
+            </button>
+            <button
+              aria-label="Kenangan berikutnya"
+              className="detail-nav-button"
+              onClick={() => onMove(1)}
+              type="button"
+            >
+              <span>Berikut</span>
+              <ArrowRight size={16} />
+            </button>
+          </nav>
+          <section
+            aria-label="Komentar Foto"
+            className="detail-comments"
+            id="lightbox-comments"
+          >
+            <h3
+              className="detail-comments-title"
+              id="lightbox-comments-title"
+              tabIndex={-1}
+            >
+              Komentar <span>{comments.length}</span>
+            </h3>
             <div aria-live="polite" className="comment-list">
               {commentsLoading ? (
                 <p className="comment-status">Memuat komentar...</p>
@@ -690,137 +669,112 @@ function MemoryLightbox({
                   const replies = repliesByParent.get(comment.id) ?? [];
                   return (
                     <article className="comment-item" key={comment.id}>
-                      <div className="comment-avatar">
-                        <UserRound aria-hidden="true" size={16} />
-                      </div>
-                      <div className="comment-body">
-                        <div className="comment-meta">
-                          <div className="comment-author">
-                            <strong>
-                              {comment.author_name.trim() || "Teman"}
-                            </strong>
-                            <time
-                              className="comment-timestamp"
-                              dateTime={comment.created_at}
-                            >
-                              {formatCommentTimestamp(comment.created_at)}
-                            </time>
-                          </div>
-                          <div className="comment-actions">
-                            <button
-                              aria-controls={`reply-form-${comment.id}`}
-                              aria-expanded={replyingToId === comment.id}
-                              className="comment-reply-toggle"
-                              onClick={() => {
-                                setReplyingToId((current) =>
-                                  current === comment.id ? null : comment.id,
-                                );
-                                setReplyText("");
-                              }}
-                              type="button"
-                            >
-                              <CornerDownRight size={13} /> Balas
-                            </button>
-                            {adminMode && (
-                              <button
-                                aria-label="Hapus komentar"
-                                className="comment-delete"
-                                disabled={deletingCommentId === comment.id}
-                                onClick={() => void deleteComment(comment)}
-                                type="button"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <p>{comment.content}</p>
-                        {replies.length > 0 && (
-                          <div className="comment-replies">
-                            {replies.map((reply) => (
-                              <article
-                                className="comment-item comment-reply-item"
-                                key={reply.id}
-                              >
-                                <div className="comment-avatar">
-                                  <UserRound aria-hidden="true" size={16} />
-                                </div>
-                                <div className="comment-body">
-                                  <div className="comment-meta">
-                                    <div className="comment-author">
-                                      <strong>
-                                        {reply.author_name.trim() || "Teman"}
-                                      </strong>
-                                      <time
-                                        className="comment-timestamp"
-                                        dateTime={reply.created_at}
-                                      >
-                                        {formatCommentTimestamp(
-                                          reply.created_at,
-                                        )}
-                                      </time>
-                                    </div>
-                                    {adminMode && (
-                                      <button
-                                        aria-label="Hapus balasan"
-                                        className="comment-delete"
-                                        disabled={
-                                          deletingCommentId === reply.id
-                                        }
-                                        onClick={() =>
-                                          void deleteComment(reply)
-                                        }
-                                        type="button"
-                                      >
-                                        <Trash2 size={12} />
-                                      </button>
-                                    )}
-                                  </div>
-                                  <p>{reply.content}</p>
-                                </div>
-                              </article>
-                            ))}
-                          </div>
-                        )}
-                        {replyingToId === comment.id && (
-                          <form
-                            className="comment-reply-form"
-                            id={`reply-form-${comment.id}`}
-                            onSubmit={(event) =>
-                              void submitComment(event, comment.id)
-                            }
+                      <div className="comment-line">
+                        <strong className="comment-who">
+                          {comment.author_name.trim() || "Teman"}
+                        </strong>
+                        <time
+                          className="comment-timestamp"
+                          dateTime={comment.created_at}
+                        >
+                          {formatCommentTimestamp(comment.created_at)}
+                        </time>
+                        {adminMode && (
+                          <button
+                            aria-label="Hapus komentar"
+                            className="comment-delete"
+                            disabled={deletingCommentId === comment.id}
+                            onClick={() => void deleteComment(comment)}
+                            type="button"
                           >
-                            <input
-                              aria-label={`Balasan untuk ${comment.author_name.trim() || "Teman"}`}
-                              autoFocus
-                              className="field"
-                              maxLength={500}
-                              onChange={(event) =>
-                                setReplyText(event.target.value)
-                              }
-                              placeholder={`Balas ${comment.author_name.trim() || "Teman"}...`}
-                              required
-                              value={replyText}
-                            />
-                            <button
-                              aria-label="Kirim balasan"
-                              className="comment-submit"
-                              disabled={
-                                submittingComment || !replyText.trim()
-                              }
-                              type="submit"
-                            >
-                              <Send size={14} />
-                            </button>
-                          </form>
+                            <Trash2 size={12} />
+                          </button>
                         )}
                       </div>
+                      <p>{comment.content}</p>
+                      <button
+                        aria-controls={`reply-form-${comment.id}`}
+                        aria-expanded={replyingToId === comment.id}
+                        className="comment-reply-toggle"
+                        onClick={() => {
+                          setReplyingToId((current) =>
+                            current === comment.id ? null : comment.id,
+                          );
+                          setReplyText("");
+                        }}
+                        type="button"
+                      >
+                        <CornerDownRight size={13} /> Balas
+                      </button>
+                      {replies.length > 0 && (
+                        <div className="comment-replies">
+                          {replies.map((reply) => (
+                            <article
+                              className="comment-item comment-reply-item"
+                              key={reply.id}
+                            >
+                              <div className="comment-line">
+                                <strong className="comment-who">
+                                  {reply.author_name.trim() || "Teman"}
+                                </strong>
+                                <time
+                                  className="comment-timestamp"
+                                  dateTime={reply.created_at}
+                                >
+                                  {formatCommentTimestamp(reply.created_at)}
+                                </time>
+                                {adminMode && (
+                                  <button
+                                    aria-label="Hapus balasan"
+                                    className="comment-delete"
+                                    disabled={deletingCommentId === reply.id}
+                                    onClick={() => void deleteComment(reply)}
+                                    type="button"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                              <p>{reply.content}</p>
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                      {replyingToId === comment.id && (
+                        <form
+                          className="comment-reply-form"
+                          id={`reply-form-${comment.id}`}
+                          onSubmit={(event) =>
+                            void submitComment(event, comment.id)
+                          }
+                        >
+                          <input
+                            aria-label={`Balasan untuk ${comment.author_name.trim() || "Teman"}`}
+                            autoFocus
+                            className="field"
+                            maxLength={500}
+                            onChange={(event) =>
+                              setReplyText(event.target.value)
+                            }
+                            placeholder={`Balas ${comment.author_name.trim() || "Teman"}...`}
+                            required
+                            value={replyText}
+                          />
+                          <button
+                            className="comment-submit comment-submit-small"
+                            disabled={submittingComment || !replyText.trim()}
+                            type="submit"
+                          >
+                            Kirim
+                          </button>
+                        </form>
+                      )}
                     </article>
                   );
                 })
               ) : (
                 <p className="comment-status">
-                  Belum ada komentar. Jadilah yang pertama!
+                  Belum ada yang menulis di halaman ini. Jadilah yang pertama!
                 </p>
               )}
             </div>
@@ -831,7 +785,7 @@ function MemoryLightbox({
                 className="field"
                 maxLength={40}
                 onChange={(event) => setAuthorName(event.target.value)}
-                placeholder="Nama (opsional)"
+                placeholder="Namamu (opsional)"
                 value={authorName}
               />
               <div className="comment-input-row">
@@ -841,17 +795,16 @@ function MemoryLightbox({
                   id="comment-input"
                   maxLength={500}
                   onChange={(event) => setCommentText(event.target.value)}
-                  placeholder="Tambahkan komentar..."
+                  placeholder="Tulis komentar di buku ini..."
                   required
                   value={commentText}
                 />
                 <button
-                  aria-label="Kirim komentar"
                   className="comment-submit"
                   disabled={submittingComment || !commentText.trim()}
                   type="submit"
                 >
-                  <Send size={15} />
+                  Kirim
                 </button>
               </div>
             </form>
@@ -859,7 +812,7 @@ function MemoryLightbox({
               Komentar bersifat publik. Jangan tulis informasi pribadi.
             </p>
           </section>
-        </aside>
+        </div>
       </section>
     </div>
   );
@@ -1407,11 +1360,11 @@ export function MemoryGallery() {
             </span>
             <h1 className="cover-title">Our Little World</h1>
             <p className="cover-subtitle">
-              Foto-foto kecil penuh cerita dari dunia Roblox kami, ditempel
-              satu-satu di buku ini.
+              Foto-foto kecil penuh cerita dari petualangan kami berdua di
+              Roblox, ditempel satu-satu di buku ini.
             </p>
             <span className="cover-count">
-              {total} momen tersimpan · Foto dan video kita
+              {total} momen sudah ditempel di buku ini
             </span>
           </div>
           {featuredMemory ? (
@@ -1499,7 +1452,7 @@ export function MemoryGallery() {
               <strong>
                 {files.length
                   ? `${files.length} foto dipilih`
-                  : "Pilih foto Roblox kalian"}
+                  : "Tempel foto Roblox kalian di sini"}
               </strong>
               <small>
                 JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto · hingga 6 foto
@@ -1613,7 +1566,7 @@ export function MemoryGallery() {
                   className="field"
                   maxLength={120}
                   onChange={(event) => setVideoCaption(event.target.value)}
-                  placeholder="Caption video..."
+                  placeholder="Tulis caption untuk video ini..."
                   value={videoCaption}
                 />
               </label>
@@ -1644,10 +1597,10 @@ export function MemoryGallery() {
         <div className="album-heading">
           <div>
             <span className="cover-eyebrow">
-              <Camera size={14} /> Koleksi pribadi
+              <Camera size={14} /> Isi buku ini
             </span>
             <h2 id="gallery-title">Kenangan kita</h2>
-            <p>Ketuk satu polaroid untuk melihat foto, video, dan komentarnya.</p>
+            <p>Ketuk satu polaroid untuk membukanya dan membaca komentarnya.</p>
           </div>
           <label className="album-search" id="memory-search">
             <Search aria-hidden="true" size={17} />
@@ -1679,7 +1632,7 @@ export function MemoryGallery() {
         ) : loading ? (
           <div aria-live="polite" className="album-loading" role="status">
             <span className="album-loading-bar" />
-            Memuat kenangan...
+            Membuka buku kenangan...
           </div>
         ) : memories.length ? (
           visibleMemories.length ? (
@@ -1753,14 +1706,14 @@ export function MemoryGallery() {
             <div className="album-empty">
               <Search size={22} />
               <strong>Tidak ada kenangan yang cocok.</strong>
-              <span>Coba kata kunci lain.</span>
+              <span>Coba kata kunci lain, ya.</span>
             </div>
           )
         ) : (
           <div className="album-empty">
             <Camera size={24} />
-            <strong>Belum ada kenangan.</strong>
-            <span>Tambahkan foto pertama kalian dari tombol “Tambah foto”.</span>
+            <strong>Bukunya masih kosong.</strong>
+            <span>Tempel foto pertama kalian lewat tombol tambah di kanan atas.</span>
           </div>
         )}
       </section>

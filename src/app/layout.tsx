@@ -20,11 +20,13 @@ export const metadata: Metadata = {
     default: "Our Little World",
     template: "%s · Our Little World",
   },
-  description: "Foto-foto kecil penuh cerita dari dunia Roblox kami.",
+  description:
+    "Foto-foto kecil penuh cerita dari petualangan Hapis & Uci di Roblox, ditempel di buku kenangan Our Little World.",
   icons: { icon: "/icon.svg" },
   openGraph: {
     title: "Our Little World",
-    description: "Foto-foto kecil penuh cerita dari dunia Roblox kami.",
+    description:
+      "Foto-foto kecil penuh cerita dari petualangan Hapis & Uci di Roblox, ditempel di buku kenangan Our Little World.",
     type: "website",
   },
 };

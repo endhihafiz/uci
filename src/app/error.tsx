@@ -16,10 +16,10 @@ export default function ErrorPage({
   return (
     <section className="login-wrap">
       <div className="login-card">
-        <span className="eyebrow">A small hiccup</span>
-        <h1>We lost our place.</h1>
-        <p>The page could not be displayed. Try again, and if it keeps happening, check the app logs.</p>
-        <button className="primary-button" onClick={reset} type="button">Try again</button>
+        <span className="eyebrow">Ada yang terselip</span>
+        <h1>Halaman ini terselip entah ke mana.</h1>
+        <p>Maaf, halaman ini tidak bisa ditampilkan. Coba buka lagi, ya.</p>
+        <button className="primary-button" onClick={reset} type="button">Coba lagi</button>
       </div>
     </section>
   );
