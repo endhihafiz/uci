@@ -456,6 +456,48 @@ button.cover-polaroid:hover {
   pointer-events: none;
 }
 
+/* ---------- Gerakan halus: parallax sampul + kemunculan kartu ----------
+   Lapisan sampul melayang dengan laju berbeda saat halaman digulir
+   (variabel --px-* diisi JavaScript lewat properti `translate`, terpisah
+   dari `transform` agar tidak mengganggu rotasi dan hover yang ada).
+   Keadaan awal kartu (.reveal) hanya disembunyikan bila JavaScript
+   menambahkan kelas .motion-ready; tanpa JS semua tampil normal. */
+
+.book-cover-copy {
+  translate: 0 var(--px-copy, 0px);
+}
+
+.cover-polaroid {
+  translate: 0 var(--px-pol, 0px);
+}
+
+.book-cover .tape {
+  translate: 0 var(--px-tape, 0px);
+}
+
+.motion-ready .reveal {
+  opacity: 0;
+}
+
+.motion-ready .reveal.is-revealed {
+  animation: reveal-in 620ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    rotate: var(--reveal-tilt, 0deg);
+    translate: 0 16px;
+  }
+
+  to {
+    opacity: 1;
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
 /* ---------- Unggah ---------- */
 
 .upload-dialog-backdrop {
@@ -1935,6 +1977,19 @@ button.cover-polaroid:hover {
   .lightbox-enter,
   .lightbox-panel-enter {
     animation: none !important;
+  }
+
+  .motion-ready .reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    rotate: none !important;
+    translate: none !important;
+  }
+
+  .book-cover {
+    --px-copy: 0px !important;
+    --px-pol: 0px !important;
+    --px-tape: 0px !important;
   }
 }
 

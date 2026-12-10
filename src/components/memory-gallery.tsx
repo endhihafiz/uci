@@ -102,6 +102,15 @@ function memoryMonthLabel(memory: Memory) {
   }).format(date);
 }
 
+const REVEAL_TILTS = ["1.1deg", "-0.9deg", "0.7deg", "-1.2deg"];
+
+function revealStyle(index: number): React.CSSProperties {
+  return {
+    "--reveal-delay": `${(index % 4) * 70}ms`,
+    "--reveal-tilt": REVEAL_TILTS[index % REVEAL_TILTS.length],
+  } as React.CSSProperties;
+}
+
 function MemoryCardStats({ memoryId }: { memoryId: string }) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const [stats, setStats] = useState<{
@@ -925,6 +934,8 @@ export function MemoryGallery() {
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
+  const coverRef = useRef<HTMLElement | null>(null);
+  const revealObserverRef = useRef<IntersectionObserver | null>(null);
   const featuredMemory = memories[0];
   const monthGroups = useMemo(() => {
     const groups: { label: string; items: Memory[] }[] = [];
@@ -1051,6 +1062,68 @@ export function MemoryGallery() {
   useEffect(() => {
     void Promise.resolve().then(() => loadMemories());
   }, [loadMemories]);
+
+  // Gerakan halus: parallax sampul + kemunculan kartu/catatan saat terlihat.
+  // Sepenuhnya nonaktif bila pengguna meminta pengurangan gerakan atau
+  // IntersectionObserver tidak tersedia — konten tampil apa adanya.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!("IntersectionObserver" in window)) return;
+
+    const root = document.documentElement;
+    root.classList.add("motion-ready");
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
+    );
+    revealObserverRef.current = observer;
+
+    const cover = coverRef.current;
+    let raf = 0;
+    const updateParallax = () => {
+      raf = 0;
+      if (!cover) return;
+      const rect = cover.getBoundingClientRect();
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
+      const scrolled = Math.min(Math.max(-rect.top, 0), 560);
+      cover.style.setProperty("--px-copy", `${(-scrolled * 0.03).toFixed(1)}px`);
+      cover.style.setProperty("--px-pol", `${(scrolled * 0.04).toFixed(1)}px`);
+      cover.style.setProperty("--px-tape", `${(-scrolled * 0.02).toFixed(1)}px`);
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(updateParallax);
+    };
+    updateParallax();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+
+    return () => {
+      observer.disconnect();
+      revealObserverRef.current = null;
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+      root.classList.remove("motion-ready");
+    };
+  }, []);
+
+  // Kartu dirender setelah data tiba; pindai ulang elemen .reveal baru
+  // setiap kali daftar kenangan berubah.
+  useEffect(() => {
+    const observer = revealObserverRef.current;
+    if (!observer) return;
+    document
+      .querySelectorAll<HTMLElement>(".reveal:not(.is-revealed)")
+      .forEach((element) => observer.observe(element));
+  }, [loading, memories]);
 
   const moveLightbox = useCallback(
     (direction: -1 | 1) => {
@@ -1494,7 +1567,12 @@ export function MemoryGallery() {
         </div>
       </header>
 
-      <section aria-label="Sampul buku kenangan" className="book-cover" id="atas">
+      <section
+        aria-label="Sampul buku kenangan"
+        className="book-cover"
+        id="atas"
+        ref={coverRef}
+      >
         <div className="book-cover-inner">
           <div className="book-cover-copy">
             <h1 className="cover-title">
@@ -1788,12 +1866,13 @@ export function MemoryGallery() {
                   <span>{group.label}</span>
                 </h3>
                 <div className="polaroid-grid">
-                  {group.items.map((memory) => (
+                  {group.items.map((memory, index) => (
                     <button
                       aria-label={`Buka ${memory.media_type === "video" ? "video" : "foto"}: ${memory.title}`}
-                      className="polaroid"
+                      className="polaroid reveal"
                       key={memory.id}
                       onClick={() => setSelected(memory)}
+                      style={revealStyle(index)}
                       type="button"
                     >
                       <span aria-hidden="true" className="tape" />
@@ -1871,7 +1950,7 @@ export function MemoryGallery() {
           Hal-hal kecil yang ingin kami ingat, selain foto-fotonya.
         </p>
         <div className="catatan-grid">
-          <article className="sticky-note note-yellow">
+          <article className="sticky-note note-yellow reveal" style={revealStyle(0)}>
             <span aria-hidden="true" className="tape" />
             <h3>Aturan tidak tertulis</h3>
             <p>
@@ -1879,7 +1958,7 @@ export function MemoryGallery() {
               tebal halamannya.
             </p>
           </article>
-          <article className="sticky-note note-pink">
+          <article className="sticky-note note-pink reveal" style={revealStyle(1)}>
             <span aria-hidden="true" className="tape" />
             <h3>Pengingat penting</h3>
             <p>
@@ -1887,7 +1966,7 @@ export function MemoryGallery() {
               lagi kemudian.
             </p>
           </article>
-          <article className="sticky-note note-sage">
+          <article className="sticky-note note-sage reveal" style={revealStyle(2)}>
             <span aria-hidden="true" className="tape" />
             <h3>Penyebab foto gagal</h3>
             <p>
