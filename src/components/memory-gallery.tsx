@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import {
   ArrowLeft,
   ArrowRight,
@@ -172,6 +172,7 @@ function MemoryCardStats({ memoryId }: { memoryId: string }) {
 
 function MemoryLightbox({
   memory,
+  neighbors,
   onClose,
   onMove,
   adminMode,
@@ -179,6 +180,7 @@ function MemoryLightbox({
   onDeletePhoto,
 }: {
   memory: Memory;
+  neighbors: Memory[];
   onClose: () => void;
   onMove: (direction: -1 | 1) => void;
   adminMode: boolean;
@@ -212,6 +214,54 @@ function MemoryLightbox({
     }
     return grouped;
   }, [comments]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [shownMemoryId, setShownMemoryId] = useState(memory.id);
+
+  // The lightbox stays mounted while navigating between photos (it is no
+  // longer remounted per photo), so reset the per-photo state during
+  // render whenever a different photo is shown.
+  if (shownMemoryId !== memory.id) {
+    setShownMemoryId(memory.id);
+    setLikeCount(0);
+    setLiked(false);
+    setLikeBusy(false);
+    setDownloading(false);
+    setComments([]);
+    setCommentsLoading(true);
+    setCommentsError("");
+    setAuthorName("");
+    setCommentText("");
+    setReplyText("");
+    setReplyingToId(null);
+    setSubmittingComment(false);
+    setDeletingCommentId("");
+  }
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [memory.id]);
+
+  // Preload the previous/next photos (the exact renditions the lightbox
+  // displays) so navigating swaps instantly, with no blank frame while
+  // the next photo is still loading.
+  useEffect(() => {
+    for (const neighbor of neighbors) {
+      if (neighbor.media_type !== "image") continue;
+      const { props } = getImageProps({
+        alt: "",
+        fill: true,
+        quality: 90,
+        sizes: "(max-width: 620px) calc(100vw - 68px), 524px",
+        src: neighbor.image_url,
+      });
+      const preloader = new window.Image();
+      if (props.srcSet) preloader.srcset = props.srcSet;
+      if (props.sizes) preloader.sizes = props.sizes;
+      preloader.src = props.src;
+      void preloader.decode().catch(() => undefined);
+    }
+  }, [neighbors]);
 
   useEffect(() => {
     let active = true;
@@ -546,7 +596,7 @@ function MemoryLightbox({
             <X size={20} />
           </button>
         </div>
-        <div className="detail-scroll">
+        <div className="detail-scroll" ref={scrollRef}>
           <div className="detail-media">
             {memory.media_type === "video" ? (
               <video
@@ -1329,6 +1379,23 @@ export function MemoryGallery() {
     }
   }
 
+  const selectedIndex = selected
+    ? memories.findIndex((item) => item.id === selected.id)
+    : -1;
+  const lightboxNeighbors: Memory[] =
+    selectedIndex >= 0 && memories.length > 1
+      ? Array.from(
+          new Map(
+            [
+              memories[
+                (selectedIndex - 1 + memories.length) % memories.length
+              ],
+              memories[(selectedIndex + 1) % memories.length],
+            ].map((item) => [item.id, item] as const),
+          ).values(),
+        )
+      : [];
+
   return (
     <>
       <header className="book-header">
@@ -1849,8 +1916,8 @@ export function MemoryGallery() {
         <MemoryLightbox
           adminMode={adminMode}
           deletingPhoto={deletingPhoto}
-          key={selected.id}
           memory={selected}
+          neighbors={lightboxNeighbors}
           onClose={() => setSelected(null)}
           onDeletePhoto={() => void deleteMemory()}
           onMove={moveLightbox}
