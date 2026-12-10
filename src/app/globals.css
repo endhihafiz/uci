@@ -359,10 +359,20 @@ button:disabled {
   transform: translateX(-50%) rotate(-3deg);
 }
 
+/* Pembungkus polaroid sampul + stiker avatar: kotak acuan bersama agar
+   avatar desktop bisa berlabuh di sisi kiri-kanan bingkai. min-width: 0
+   di sini dan di polaroid/slide/keterangan di bawah adalah pengunci
+   ukuran bingkai — lihat catatan pada .cover-polaroid-stack. */
+.cover-polaroid-wrap {
+  position: relative;
+  min-width: 0;
+}
+
 .cover-polaroid {
   position: relative;
   display: block;
   width: 100%;
+  min-width: 0;
   border: 1px solid rgba(90, 62, 40, 0.1);
   background: var(--card);
   box-shadow:
@@ -392,6 +402,8 @@ button:disabled {
 .cover-polaroid-media {
   position: relative;
   display: block;
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
   aspect-ratio: 4 / 3;
   background: #e7dbc2;
@@ -407,14 +419,25 @@ button:disabled {
 
 /* Rotasi sampul: dua slide ditumpuk dalam satu sel grid di dalam bingkai
    yang sama; hanya opacity isinya yang memudar silang (bingkai, selotip,
-   dan kemiringan tidak ikut bergerak). */
+   dan kemiringan tidak ikut bergerak).
+   Kolom grid WAJIB minmax(0, 1fr) dan slide min-width: 0: keterangan
+   foto memakai white-space: nowrap, jadi lebar min-content slide sama
+   dengan lebar judul utuh. Tanpa pengunci ini, judul yang panjang
+   (mis. 83 karakter) melebarkan trek grid otomatis melewati bingkai —
+   media ikut membesar mengikuti aspect-ratio, sampul meluber ke kanan
+   dan muncul scrollbar horizontal, lalu menyusut lagi saat foto itu
+   keluar dari slot. Dengan pengunci ini ukuran bingkai tetap berapa
+   pun panjang judul foto yang sedang tampil maupun yang tersembunyi. */
 .cover-polaroid-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 .cover-slide {
   display: block;
   grid-area: 1 / 1;
+  min-width: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity 800ms ease;
@@ -426,6 +449,7 @@ button:disabled {
 
 .cover-polaroid-caption {
   display: block;
+  max-width: 100%;
   overflow: hidden;
   margin-top: 11px;
   color: var(--ink);
@@ -499,25 +523,26 @@ button:disabled {
   text-align: center;
 }
 
-/* ---------- Stiker avatar Roblox di kaki polaroid sampul ----------
-   Baris figur menempati kolom polaroid (baris kedua grid sampul) dan
-   ditarik naik menimpa tepi bawah polaroid. Baris ini memakai variabel
-   parallax yang sama dengan polaroid (--px-pol) agar tumpang-tindihnya
-   tidak bergeser saat halaman digulir. Slot figur berukuran tetap,
-   jadi kedatangan gambar tidak menggeser apa pun. */
+/* ---------- Stiker avatar Roblox pada polaroid sampul ----------
+   Tata letak dasar (tablet/HP): pasangan figur bersama di kaki
+   polaroid, ditarik naik menimpa tepi bawahnya. Di desktop figur
+   berpindah ke sisi kiri-kanan foto, seolah memegang polaroidnya
+   (lihat media query min-width: 851px). Keduanya di dalam
+   .cover-polaroid-wrap yang memakai variabel parallax --px-pol,
+   jadi posisi figur terhadap bingkai tidak bergeser saat digulir.
+   Slot figur berukuran tetap, jadi kedatangan gambar tidak
+   menggeser apa pun. */
 
 .cover-avatars {
   position: relative;
   z-index: 3;
   display: flex;
-  grid-column: 2;
   align-items: flex-end;
   justify-content: center;
-  gap: 14px;
-  margin-top: -52px;
+  gap: 10px;
+  margin-top: -30px;
   padding: 0 10px;
   pointer-events: none;
-  translate: 0 var(--px-pol, 0px);
 }
 
 .cover-avatar {
@@ -604,7 +629,7 @@ button:disabled {
   translate: 0 var(--px-copy, 0px);
 }
 
-.cover-polaroid {
+.cover-polaroid-wrap {
   translate: 0 var(--px-pol, 0px);
 }
 
@@ -1932,46 +1957,65 @@ button:disabled {
 
 /* ---------- Responsif ---------- */
 
-/* Desktop/laptop: kedua avatar berdiri mengapit polaroid sampul —
-   Hapis di sisi kiri, Uci di sisi kanan — seperti dua tuan rumah.
-   Baris figur tetap di kolom polaroid (baris kedua grid) dan memakai
-   variabel parallax yang sama, tetapi dilebarkan simetris melewati
-   kedua tepi polaroid dan kedua figurnya didorong ke ujung-ujungnya;
-   tiap figur berpusat kira-kira pada garis tepi polaroid, menimpa
-   sudut bawah bingkai. Perluasannya bertingkat mengikuti ruang yang
-   tersedia (40px per sisi, lalu 64px di layar lebar) agar figur kanan
-   tidak pernah melewati tepi halaman. Di bawah lebar ini (tablet/HP)
-   berlaku tata letak lama: pasangan bersama di kaki polaroid. */
+/* Desktop/laptop: kedua avatar berdiri di sisi kiri-kanan foto —
+   Hapis di kiri, Uci di kanan — seolah berdua memegang polaroidnya.
+   Baris figur melapisi penuh pembungkus polaroid (absolute inset: 0)
+   dan figurnya didorong ke kedua ujung lalu digeser keluar melewati
+   tepi bingkai; seberapa jauh keluarnya bertingkat mengikuti ruang
+   yang tersedia di samping polaroid (38px, lalu 60px, lalu 78px di
+   layar sangat lebar) agar figur kanan tidak pernah melewati tepi
+   halaman dan tidak muncul scrollbar horizontal. padding-bottom
+   menggeser pusat vertikal figur dari pusat polaroid ke pusat
+   fotonya (area keterangan di bawah foto tidak ikut dihitung).
+   Di bawah lebar ini (tablet/HP) berlaku tata letak dasar:
+   pasangan bersama di kaki polaroid. */
 @media (min-width: 851px) {
   .cover-avatars {
-    /* Tarik lebih ke atas daripada tata letak HP: di desktop kolom
-       teks bisa lebih tinggi daripada polaroid dan baris figur mulai
-       dari bawah baris grid pertama, jadi tumpang-tindih dengan tepi
-       bawah polaroid harus ditegaskan agar figur selalu menimpa
-       sudut-sudut bawah bingkai. */
-    margin-top: -84px;
-    width: calc(100% + 80px);
-    margin-left: -40px;
+    position: absolute;
+    inset: 0;
+    align-items: center;
     justify-content: space-between;
-    padding: 0;
+    margin: 0;
+    padding: 0 0 56px;
   }
 
   .cover-avatar {
-    width: 126px;
+    width: 132px;
   }
 
   .cover-avatar-media {
-    height: 158px;
+    height: 165px;
+  }
+
+  .cover-avatar-hapis {
+    transform: translateX(-38px) rotate(-3deg);
+  }
+
+  .cover-avatar-uci {
+    transform: translateX(38px) rotate(2.5deg);
   }
 }
 
-/* Layar lebar: ruang di kanan-kiri polaroid longgar (wadah sampul
-   dibatasi 1180px dan terpusat), jadi figur boleh menjorok lebih jauh
-   ke luar dan berpusat tepat pada garis tepi polaroid. */
-@media (min-width: 1200px) {
-  .cover-avatars {
-    width: calc(100% + 128px);
-    margin-left: -64px;
+/* Layar lebar: wadah sampul dibatasi 1180px dan terpusat, jadi ada
+   ruang tambahan di kanan polaroid; figur boleh lebih banyak berdiri
+   di luar bingkai dan lebih sedikit menimpa foto. */
+@media (min-width: 1240px) {
+  .cover-avatar-hapis {
+    transform: translateX(-60px) rotate(-3deg);
+  }
+
+  .cover-avatar-uci {
+    transform: translateX(60px) rotate(2.5deg);
+  }
+}
+
+@media (min-width: 1440px) {
+  .cover-avatar-hapis {
+    transform: translateX(-78px) rotate(-3deg);
+  }
+
+  .cover-avatar-uci {
+    transform: translateX(78px) rotate(2.5deg);
   }
 }
 
@@ -2008,14 +2052,12 @@ button:disabled {
     margin: 0 auto;
   }
 
-  .cover-polaroid {
+  .cover-polaroid-wrap {
     width: min(88vw, 400px);
   }
 
-  .cover-avatars {
-    grid-column: 1;
-    gap: 10px;
-    margin-top: -30px;
+  .cover-polaroid {
+    width: 100%;
   }
 
   .cover-avatar {

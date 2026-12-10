@@ -50,7 +50,7 @@ const MYSTERY_UPLOADER_LABEL = "Penempel Misterius";
 const CATEGORY_CHOICES = [
   "Main Bareng",
   "Foto Bareng",
-  "Jalan-jalan",
+  "Horor",
   "Momen Lucu",
   "Tempat Bagus",
 ] as const;
@@ -2311,36 +2311,41 @@ export function MemoryGallery() {
               <span className="cover-note">punya Hapis dan Uci</span>
             </div>
           </div>
-          {featuredMemory ? (
-            <CoverPolaroid
-              fallback={featuredMemory}
-              onOpen={setSelected}
-              paused={
-                selected !== null || showPhotoUpload || showAdminDialog
-              }
-              pool={coverPool}
-            />
-          ) : loading ? (
-            <div aria-hidden="true" className="cover-polaroid cover-polaroid-loading">
-              <span aria-hidden="true" className="tape" />
-              <span className="cover-polaroid-media">
-                <span className="album-loading-bar" />
-                <span className="cover-loading-text">
-                  Membuka buku kenangan...
+          {/* Pembungkus polaroid + avatar: avatar desktop berlabuh pada
+              sisi kiri-kanan bingkai (seolah memegang fotonya), jadi
+              keduanya harus berbagi kotak acuan yang sama. */}
+          <div className="cover-polaroid-wrap">
+            {featuredMemory ? (
+              <CoverPolaroid
+                fallback={featuredMemory}
+                onOpen={setSelected}
+                paused={
+                  selected !== null || showPhotoUpload || showAdminDialog
+                }
+                pool={coverPool}
+              />
+            ) : loading ? (
+              <div aria-hidden="true" className="cover-polaroid cover-polaroid-loading">
+                <span aria-hidden="true" className="tape" />
+                <span className="cover-polaroid-media">
+                  <span className="album-loading-bar" />
+                  <span className="cover-loading-text">
+                    Membuka buku kenangan...
+                  </span>
                 </span>
-              </span>
-              <span className="cover-polaroid-caption">{"\u00A0"}</span>
-              <span className="cover-polaroid-meta">{"\u00A0"}</span>
-            </div>
-          ) : (
-            <div className="cover-polaroid cover-polaroid-empty">
-              <span aria-hidden="true" className="tape" />
-              <span className="cover-polaroid-note">
-                Polaroid pertama kalian akan menempel di sini.
-              </span>
-            </div>
-          )}
-          <CoverAvatars />
+                <span className="cover-polaroid-caption">{"\u00A0"}</span>
+                <span className="cover-polaroid-meta">{"\u00A0"}</span>
+              </div>
+            ) : (
+              <div className="cover-polaroid cover-polaroid-empty">
+                <span aria-hidden="true" className="tape" />
+                <span className="cover-polaroid-note">
+                  Polaroid pertama kalian akan menempel di sini.
+                </span>
+              </div>
+            )}
+            <CoverAvatars />
+          </div>
         </div>
       </section>
 
