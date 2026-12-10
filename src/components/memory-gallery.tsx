@@ -1299,7 +1299,37 @@ export function MemoryGallery() {
     <>
       <header className="book-header">
         <a className="book-wordmark" href="#home">
-          Our Little World
+          <svg aria-hidden="true" className="book-logo" viewBox="0 0 64 64">
+            <g transform="rotate(-6 32 32)">
+              <rect
+                fill="#fffdf7"
+                height="44"
+                rx="4"
+                stroke="#453124"
+                strokeOpacity="0.28"
+                width="36"
+                x="14"
+                y="10"
+              />
+              <rect fill="#f0c987" height="22" rx="2" width="24" x="20" y="16" />
+              <path
+                d="M32 36.4c-4.9-3.2-8.5-6.2-8.5-9.9 0-2.5 1.9-4.3 4.2-4.3 1.7 0 3.3 0.9 4.3 2.4.9-1.5 2.6-2.4 4.3-2.4 2.3 0 4.2 1.8 4.2 4.3 0 3.7-3.6 6.7-8.5 9.9z"
+                fill="#bc4b2a"
+              />
+              <rect fill="#a58a70" height="3" rx="1.5" width="16" x="24" y="43" />
+              <rect
+                fill="#e9a8a0"
+                fillOpacity="0.92"
+                height="7"
+                rx="1"
+                transform="rotate(-4 32 9)"
+                width="16"
+                x="24"
+                y="5.5"
+              />
+            </g>
+          </svg>
+          <span>Our Little World</span>
         </a>
         <nav aria-label="Navigasi situs" className="book-actions">
           <a className="book-nav-link" href="#album">

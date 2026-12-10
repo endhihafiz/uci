@@ -127,6 +127,9 @@ button:disabled {
 }
 
 .book-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   color: var(--ink);
   font-family: var(--font-hand-family);
   font-size: 29px;
@@ -134,6 +137,12 @@ button:disabled {
   line-height: 1;
   transform: rotate(-1.2deg);
   white-space: nowrap;
+}
+
+.book-logo {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
 }
 
 .book-actions {
@@ -1521,6 +1530,11 @@ button.cover-polaroid:hover {
 
   .book-wordmark {
     font-size: 25px;
+  }
+
+  .book-logo {
+    width: 30px;
+    height: 30px;
   }
 
   .book-nav-link {
