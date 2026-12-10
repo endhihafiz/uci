@@ -111,12 +111,59 @@ function revealStyle(index: number): React.CSSProperties {
   } as React.CSSProperties;
 }
 
-function MemoryCardStats({ memoryId }: { memoryId: string }) {
+// Status like disimpan satu kali di komponen induk (MemoryGallery) dan
+// dipakai bersama oleh kartu galeri dan lightbox, supaya keduanya selalu
+// menampilkan angka dan status hati yang sama.
+type LikeState = {
+  count: number;
+  liked: boolean;
+};
+
+// Catatan sinkronisasi per kenangan, di luar state React agar logika
+// optimistic update tidak memicu render ulang.
+type LikeSyncEntry = {
+  // Status terakhir yang dikonfirmasi server.
+  confirmed: LikeState | null;
+  // Niat terakhir pengguna yang belum tentu terkonfirmasi server.
+  desired: boolean | null;
+  // Pump POST/DELETE untuk kenangan ini sedang berjalan.
+  inFlight: boolean;
+  // GET status awal sedang berjalan.
+  loading: boolean;
+  // Pengguna sudah menekan tombol suka; hasil GET yang lebih lama dari
+  // tekanan itu tidak boleh menimpa tampilan.
+  touched: boolean;
+};
+
+function getLikeSyncEntry(
+  map: Map<string, LikeSyncEntry>,
+  memoryId: string,
+): LikeSyncEntry {
+  let entry = map.get(memoryId);
+  if (!entry) {
+    entry = {
+      confirmed: null,
+      desired: null,
+      inFlight: false,
+      loading: false,
+      touched: false,
+    };
+    map.set(memoryId, entry);
+  }
+  return entry;
+}
+
+function MemoryCardStats({
+  memoryId,
+  likeCount,
+  onVisible,
+}: {
+  memoryId: string;
+  likeCount: number | undefined;
+  onVisible: (memoryId: string) => void;
+}) {
   const rootRef = useRef<HTMLSpanElement>(null);
-  const [stats, setStats] = useState<{
-    likes: number;
-    comments: number;
-  } | null>(null);
+  const [commentCount, setCommentCount] = useState<number | null>(null);
 
   useEffect(() => {
     const node = rootRef.current;
@@ -128,18 +175,12 @@ function MemoryCardStats({ memoryId }: { memoryId: string }) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
 
+        // Jumlah like dibaca dari store bersama milik induk; kartu cukup
+        // memberi tahu bahwa ia terlihat agar status like dimuat.
+        onVisible(memoryId);
+
         void (async () => {
-          let likes = 0;
           let comments = 0;
-          try {
-            const response = await fetch(`/api/memories/${memoryId}/likes`, {
-              cache: "no-store",
-            });
-            const result: { count?: number } = await response.json();
-            if (response.ok) likes = result.count ?? 0;
-          } catch {
-            // Angka suka hanya pelengkap kartu; abaikan bila gagal dimuat.
-          }
           try {
             const supabase = getSupabaseBrowserClient();
             if (supabase) {
@@ -152,7 +193,7 @@ function MemoryCardStats({ memoryId }: { memoryId: string }) {
           } catch {
             // Angka komentar hanya pelengkap kartu; abaikan bila gagal dimuat.
           }
-          if (active) setStats({ likes, comments });
+          if (active) setCommentCount(comments);
         })();
       },
       { rootMargin: "240px" },
@@ -163,17 +204,17 @@ function MemoryCardStats({ memoryId }: { memoryId: string }) {
       active = false;
       observer.disconnect();
     };
-  }, [memoryId]);
+  }, [memoryId, onVisible]);
 
   return (
     <span className="polaroid-stats" ref={rootRef}>
       <span className="polaroid-stat">
         <Heart aria-hidden="true" size={13} />
-        {stats ? stats.likes.toLocaleString("id-ID") : "…"}
+        {likeCount !== undefined ? likeCount.toLocaleString("id-ID") : "…"}
       </span>
       <span className="polaroid-stat">
         <MessageCircle aria-hidden="true" size={13} />
-        {stats ? stats.comments.toLocaleString("id-ID") : "…"}
+        {commentCount !== null ? commentCount.toLocaleString("id-ID") : "…"}
       </span>
     </span>
   );
@@ -187,6 +228,9 @@ function MemoryLightbox({
   adminMode,
   deletingPhoto,
   onDeletePhoto,
+  likeState,
+  onEnsureLike,
+  onToggleLike,
 }: {
   memory: Memory;
   neighbors: Memory[];
@@ -195,11 +239,11 @@ function MemoryLightbox({
   adminMode: boolean;
   deletingPhoto: boolean;
   onDeletePhoto: () => void;
+  likeState: LikeState | undefined;
+  onEnsureLike: (memoryId: string) => void;
+  onToggleLike: (memoryId: string) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
-  const [likeCount, setLikeCount] = useState(0);
-  const [liked, setLiked] = useState(false);
-  const [likeBusy, setLikeBusy] = useState(false);
   const [comments, setComments] = useState<MemoryComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState("");
@@ -232,9 +276,6 @@ function MemoryLightbox({
   // render whenever a different photo is shown.
   if (shownMemoryId !== memory.id) {
     setShownMemoryId(memory.id);
-    setLikeCount(0);
-    setLiked(false);
-    setLikeBusy(false);
     setDownloading(false);
     setComments([]);
     setCommentsLoading(true);
@@ -272,36 +313,12 @@ function MemoryLightbox({
     }
   }, [neighbors]);
 
+  // Status like dibaca dari store bersama milik induk (kartu yang terlihat
+  // biasanya sudah memuatnya lebih dulu, jadi angka langsung benar); efek
+  // ini hanya memastikan datanya diminta bila belum ada.
   useEffect(() => {
-    let active = true;
-
-    async function loadLikeState() {
-      try {
-        const response = await fetch(
-          `/api/memories/${memory.id}/likes`,
-          { cache: "no-store" },
-        );
-        const result: { count?: number; liked?: boolean; error?: string } =
-          await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || "Status like gagal dimuat.");
-        }
-        if (active) {
-          setLikeCount(result.count ?? 0);
-          setLiked(result.liked === true);
-        }
-      } catch (error) {
-        if (active) {
-          console.error("Could not load memory likes:", error);
-        }
-      }
-    }
-
-    void loadLikeState();
-    return () => {
-      active = false;
-    };
-  }, [memory.id]);
+    onEnsureLike(memory.id);
+  }, [memory.id, onEnsureLike]);
 
   useEffect(() => {
     let active = true;
@@ -469,31 +486,6 @@ function MemoryLightbox({
     }
   }
 
-  async function toggleLike() {
-    if (likeBusy) return;
-    setLikeBusy(true);
-
-    try {
-      const response = await fetch(`/api/memories/${memory.id}/likes`, {
-        method: liked ? "DELETE" : "POST",
-      });
-      const result: { count?: number; liked?: boolean; error?: string } =
-        await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "Like gagal diperbarui.");
-      }
-
-      setLikeCount(result.count ?? 0);
-      setLiked(result.liked === true);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Like gagal diperbarui.",
-      );
-    } finally {
-      setLikeBusy(false);
-    }
-  }
-
   function scrollToComments() {
     document
       .getElementById("lightbox-comments")
@@ -581,6 +573,8 @@ function MemoryLightbox({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, onMove]);
 
+  const liked = likeState?.liked ?? false;
+
   return (
     <div
       className="lightbox-backdrop lightbox-enter"
@@ -650,12 +644,13 @@ function MemoryLightbox({
               aria-label={liked ? "Batal menyukai kenangan" : "Sukai kenangan"}
               aria-pressed={liked}
               className={`detail-action detail-like${liked ? " is-liked" : ""}`}
-              disabled={likeBusy}
-              onClick={() => void toggleLike()}
+              onClick={() => onToggleLike(memory.id)}
               type="button"
             >
               <Heart fill={liked ? "currentColor" : "none"} size={18} />
-              <span>{likeCount.toLocaleString("id-ID")}</span>
+              <span>
+                {likeState ? likeState.count.toLocaleString("id-ID") : "…"}
+              </span>
             </button>
             <button
               aria-label={`Lihat komentar, ${comments.length} komentar`}
@@ -1062,6 +1057,157 @@ export function MemoryGallery() {
   useEffect(() => {
     void Promise.resolve().then(() => loadMemories());
   }, [loadMemories]);
+
+  // --- Store like bersama (kartu + lightbox) dengan optimistic update ---
+  // Tampilan (state) selalu mencerminkan niat terakhir pengguna seketika
+  // saat tombol ditekan; permintaan ke server berjalan di latar belakang
+  // lewat pump per kenangan dan hasilnya merekonsiliasi angka tampilan.
+  const [likeStates, setLikeStates] = useState<Map<string, LikeState>>(
+    () => new Map(),
+  );
+  const likeDisplayRef = useRef<Map<string, LikeState>>(new Map());
+  const likeSyncRef = useRef<Map<string, LikeSyncEntry>>(new Map());
+
+  const writeLikeDisplay = useCallback(
+    (memoryId: string, next: LikeState) => {
+      likeDisplayRef.current.set(memoryId, next);
+      setLikeStates((current) => {
+        const copy = new Map(current);
+        copy.set(memoryId, next);
+        return copy;
+      });
+    },
+    [],
+  );
+
+  const pumpLike = useCallback(
+    (memoryId: string) => {
+      const entry = getLikeSyncEntry(likeSyncRef.current, memoryId);
+      if (entry.inFlight || entry.desired === null) return;
+      if (entry.confirmed && entry.desired === entry.confirmed.liked) return;
+      entry.inFlight = true;
+
+      void (async () => {
+        try {
+          // Kirim sampai niat terakhir pengguna terkonfirmasi server;
+          // tekanan tombol selama permintaan berjalan cukup memperbarui
+          // `desired` dan dilayani putaran berikutnya dalam loop ini.
+          while (
+            entry.desired !== null &&
+            (entry.confirmed === null ||
+              entry.desired !== entry.confirmed.liked)
+          ) {
+            const target = entry.desired;
+            const response = await fetch(`/api/memories/${memoryId}/likes`, {
+              method: target ? "POST" : "DELETE",
+            });
+            const result: { count?: number; liked?: boolean; error?: string } =
+              await response.json();
+            if (!response.ok) {
+              throw new Error(result.error || "Like gagal diperbarui.");
+            }
+            entry.confirmed = {
+              count: result.count ?? 0,
+              liked: result.liked === true,
+            };
+            // Rekonsiliasi: pakai angka server, disesuaikan selisih antara
+            // niat tampilan saat ini dan status yang baru terkonfirmasi
+            // (bila pengguna menekan lagi selagi permintaan berjalan).
+            const intent =
+              likeDisplayRef.current.get(memoryId)?.liked ??
+              entry.confirmed.liked;
+            const reconciledCount =
+              intent === entry.confirmed.liked
+                ? entry.confirmed.count
+                : entry.confirmed.count + (intent ? 1 : -1);
+            writeLikeDisplay(memoryId, {
+              liked: intent,
+              count: Math.max(0, reconciledCount),
+            });
+          }
+        } catch (error) {
+          // Gagal: kembalikan tampilan ke status terakhir yang dikonfirmasi
+          // server agar angka tidak pernah tertinggal salah.
+          const fallback = entry.confirmed ?? { count: 0, liked: false };
+          entry.desired = fallback.liked;
+          writeLikeDisplay(memoryId, fallback);
+          toast.error(
+            error instanceof Error ? error.message : "Like gagal diperbarui.",
+          );
+        } finally {
+          // Tidak perlu pump ulang di sini: kondisi while di atas selalu
+          // diperiksa lagi secara sinkron setelah setiap await, jadi niat
+          // yang berubah selagi permintaan berjalan pasti terlayani.
+          entry.inFlight = false;
+        }
+      })();
+    },
+    [writeLikeDisplay],
+  );
+
+  const toggleLike = useCallback(
+    (memoryId: string) => {
+      const entry = getLikeSyncEntry(likeSyncRef.current, memoryId);
+      const current =
+        likeDisplayRef.current.get(memoryId) ??
+        entry.confirmed ??
+        { count: 0, liked: false };
+      const nextLiked = !current.liked;
+      entry.touched = true;
+      entry.desired = nextLiked;
+      // Inti perbaikan: status hati dan angka berubah pada frame yang sama
+      // dengan tekanan tombol, tanpa menunggu jawaban server.
+      writeLikeDisplay(memoryId, {
+        liked: nextLiked,
+        count: Math.max(0, current.count + (nextLiked ? 1 : -1)),
+      });
+      pumpLike(memoryId);
+    },
+    [pumpLike, writeLikeDisplay],
+  );
+
+  const ensureLikeState = useCallback(
+    (memoryId: string) => {
+      const entry = getLikeSyncEntry(likeSyncRef.current, memoryId);
+      if (entry.loading || entry.confirmed) return;
+      entry.loading = true;
+
+      void (async () => {
+        try {
+          const response = await fetch(`/api/memories/${memoryId}/likes`, {
+            cache: "no-store",
+          });
+          const result: { count?: number; liked?: boolean; error?: string } =
+            await response.json();
+          if (!response.ok) {
+            throw new Error(result.error || "Status like gagal dimuat.");
+          }
+          const fetched: LikeState = {
+            count: result.count ?? 0,
+            liked: result.liked === true,
+          };
+          if (!entry.touched) {
+            entry.confirmed = fetched;
+            writeLikeDisplay(memoryId, fetched);
+          } else if (!entry.confirmed && !entry.inFlight) {
+            // Pengguna sudah menekan tombol sebelum GET selesai: simpan
+            // sebagai garis dasar saja, tampilan tetap milik pump.
+            entry.confirmed = fetched;
+          }
+        } catch (error) {
+          console.error("Could not load memory likes:", error);
+          if (!entry.touched && !likeDisplayRef.current.has(memoryId)) {
+            const fallback: LikeState = { count: 0, liked: false };
+            entry.confirmed = fallback;
+            writeLikeDisplay(memoryId, fallback);
+          }
+        } finally {
+          entry.loading = false;
+        }
+      })();
+    },
+    [writeLikeDisplay],
+  );
 
   // Gerakan halus: parallax sampul + kemunculan kartu/catatan saat terlihat.
   // Sepenuhnya nonaktif bila pengguna meminta pengurangan gerakan atau
@@ -1831,7 +1977,7 @@ export function MemoryGallery() {
       >
         <div className="album-heading">
           <div>
-            <h2 id="gallery-title">Halaman-halaman kita</h2>
+            <h2 id="gallery-title">Galeri Kita</h2>
             <p>
               Urutan dari yang paling baru. Ketuk foto untuk melihatnya besar
               dan membaca komentarnya.
@@ -1921,7 +2067,11 @@ export function MemoryGallery() {
                             dari {memory.uploader}
                           </span>
                         ) : null}
-                        <MemoryCardStats memoryId={memory.id} />
+                        <MemoryCardStats
+                          likeCount={likeStates.get(memory.id)?.count}
+                          memoryId={memory.id}
+                          onVisible={ensureLikeState}
+                        />
                       </span>
                       {memory.category ? (
                         <span className="polaroid-tag">{memory.category}</span>
@@ -1995,11 +2145,14 @@ export function MemoryGallery() {
         <MemoryLightbox
           adminMode={adminMode}
           deletingPhoto={deletingPhoto}
+          likeState={likeStates.get(selected.id)}
           memory={selected}
           neighbors={lightboxNeighbors}
           onClose={() => setSelected(null)}
           onDeletePhoto={() => void deleteMemory()}
+          onEnsureLike={ensureLikeState}
           onMove={moveLightbox}
+          onToggleLike={toggleLike}
         />
       )}
       {showAdminDialog && (
