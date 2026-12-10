@@ -1347,8 +1347,12 @@ export function MemoryGallery() {
               />
               <rect fill="#f0c987" height="22" rx="2" width="24" x="20" y="16" />
               <path
-                d="M32 36.4c-4.9-3.2-8.5-6.2-8.5-9.9 0-2.5 1.9-4.3 4.2-4.3 1.7 0 3.3 0.9 4.3 2.4.9-1.5 2.6-2.4 4.3-2.4 2.3 0 4.2 1.8 4.2 4.3 0 3.7-3.6 6.7-8.5 9.9z"
-                fill="#bc4b2a"
+                d="M32 19.5 L33.8 24.6 L39.1 24.7 L34.9 27.9 L36.4 33.1 L32 30 L27.6 33.1 L29.1 27.9 L24.9 24.7 L30.2 24.6 Z"
+                fill="#dfa021"
+                stroke="#453124"
+                strokeLinejoin="round"
+                strokeOpacity="0.35"
+                strokeWidth="1"
               />
               <rect fill="#a58a70" height="3" rx="1.5" width="16" x="24" y="43" />
               <rect
@@ -1364,7 +1368,12 @@ export function MemoryGallery() {
             </g>
           </svg>
           <span>Our Little World</span>
-          <Heart aria-hidden="true" className="wordmark-heart" size={15} />
+          <Star
+            aria-hidden="true"
+            className="wordmark-star"
+            fill="currentColor"
+            size={15}
+          />
         </a>
         <nav aria-label="Navigasi utama" className="book-nav">
           <a className="book-nav-pill" href="#galeri">
@@ -1794,37 +1803,33 @@ export function MemoryGallery() {
         className="catatan-section"
         id="catatan"
       >
-        <h2 id="catatan-title">Kenapa terasa lebih ramah</h2>
+        <h2 id="catatan-title">Catatan kecil kami</h2>
         <p className="catatan-intro">
-          Tema Netflix menyembunyikan foto di baris yang harus digeser ke
-          samping, dan banyak tombolnya baru muncul saat kursor lewat. Di
-          scrapbook, semuanya terbuka seperti membaca album.
+          Hal-hal kecil yang ingin kami ingat, selain foto-fotonya.
         </p>
         <div className="catatan-grid">
           <article className="sticky-note note-yellow">
             <span aria-hidden="true" className="tape" />
-            <h3>Cukup gulir ke bawah</h3>
+            <h3>Aturan tidak tertulis</h3>
             <p>
-              Tidak ada baris geser dan tidak ada foto yang tersembunyi.
-              Alurnya sama di HP dan laptop, seperti membaca diary dari
-              halaman terbaru.
+              Setiap main bareng, minimal satu foto. Biar buku ini makin
+              tebal halamannya.
             </p>
           </article>
           <article className="sticky-note note-pink">
             <span aria-hidden="true" className="tape" />
-            <h3>Cerita selalu terlihat</h3>
+            <h3>Pengingat penting</h3>
             <p>
-              Tanggal, caption tulisan tangan, dan siapa yang mengunggah
-              tampil terus di bawah foto. Suka dan komentar juga tidak perlu
-              menunggu hover.
+              Kalau ada tempat bagus, berhenti dulu. Foto dulu, jalan-jalan
+              lagi kemudian.
             </p>
           </article>
           <article className="sticky-note note-sage">
             <span aria-hidden="true" className="tape" />
-            <h3>Tombol besar, gampang diketuk</h3>
+            <h3>Penyebab foto gagal</h3>
             <p>
-              Filter dan tombol aksi ukurannya ramah jempol. Menambah
-              kenangan baru cukup satu tombol yang selalu ada di atas.
+              Salah pose, ketutup pohon, atau ada yang iseng lewat di depan
+              kamera.
             </p>
           </article>
         </div>

@@ -152,8 +152,8 @@ button:disabled {
   flex: 0 0 auto;
 }
 
-.wordmark-heart {
-  color: #d96a76;
+.wordmark-star {
+  color: #dfa021;
   transform: rotate(6deg);
 }
 
