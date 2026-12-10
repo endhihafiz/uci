@@ -1200,15 +1200,18 @@ button:disabled {
 
 .polaroid-meta {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   margin-top: auto;
   border-top: 1px dashed var(--line);
   padding: 8px 3px 0;
 }
 
 .polaroid-stamp {
+  order: 1;
+  flex: 0 0 auto;
   border: 1.5px solid currentColor;
   border-radius: 4px;
   color: var(--accent-strong);
@@ -1222,10 +1225,25 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* Label penempel turun ke baris sendiri di bawah tanggal + angka
+   suka/komentar, supaya ketiganya tidak pernah keluar dari polaroid
+   selebar apa pun kartunya. */
+.polaroid-meta .dari-pill {
+  order: 3;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .polaroid-stats {
   display: inline-flex;
+  order: 2;
+  flex: 0 0 auto;
   align-items: center;
   gap: 12px;
+  margin-left: auto;
 }
 
 .polaroid-stat {
@@ -2159,13 +2177,21 @@ button:disabled {
   }
 
   .polaroid-meta {
-    flex-wrap: wrap;
-    gap: 5px;
+    gap: 5px 6px;
   }
 
   .polaroid-stamp {
     font-size: 8px;
     padding: 2px 5px;
+  }
+
+  .polaroid-meta .dari-pill {
+    font-size: 10px;
+    padding: 2px 8px;
+  }
+
+  .polaroid-stats {
+    gap: 10px;
   }
 
   .feed-month {
