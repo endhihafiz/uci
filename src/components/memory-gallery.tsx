@@ -5,12 +5,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
-  Clapperboard,
   CornerDownRight,
   Download,
   Gamepad2,
   Heart,
-  House,
   ImagePlus,
   KeyRound,
   LogOut,
@@ -19,6 +17,7 @@ import {
   Plus,
   Search,
   Send,
+  Star,
   Trash2,
   Upload,
   UserRound,
@@ -71,6 +70,102 @@ function formatCommentTimestamp(timestamp: string) {
     ? `-${date.getFullYear()}`
     : "";
   return `${day}-${month}${year}`;
+}
+
+function memoryDisplayDate(memory: Memory) {
+  const match = memory.memory_date?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  const created = new Date(memory.created_at);
+  return Number.isNaN(created.getTime()) ? null : created;
+}
+
+function formatMemoryDate(memory: Memory) {
+  const date = memoryDisplayDate(memory);
+  if (!date) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function memoryMonthLabel(memory: Memory) {
+  const date = memoryDisplayDate(memory);
+  if (!date) return "Tanpa tanggal";
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function MemoryCardStats({ memoryId }: { memoryId: string }) {
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const [stats, setStats] = useState<{
+    likes: number;
+    comments: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node) return;
+    let active = true;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+
+        void (async () => {
+          let likes = 0;
+          let comments = 0;
+          try {
+            const response = await fetch(`/api/memories/${memoryId}/likes`, {
+              cache: "no-store",
+            });
+            const result: { count?: number } = await response.json();
+            if (response.ok) likes = result.count ?? 0;
+          } catch {
+            // Angka suka hanya pelengkap kartu; abaikan bila gagal dimuat.
+          }
+          try {
+            const supabase = getSupabaseBrowserClient();
+            if (supabase) {
+              const { count } = await supabase
+                .from("memory_comments")
+                .select("id", { count: "exact", head: true })
+                .eq("memory_id", memoryId);
+              comments = count ?? 0;
+            }
+          } catch {
+            // Angka komentar hanya pelengkap kartu; abaikan bila gagal dimuat.
+          }
+          if (active) setStats({ likes, comments });
+        })();
+      },
+      { rootMargin: "240px" },
+    );
+
+    observer.observe(node);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [memoryId]);
+
+  return (
+    <span className="polaroid-stats" ref={rootRef}>
+      <span className="polaroid-stat">
+        <Heart aria-hidden="true" size={13} />
+        {stats ? stats.likes.toLocaleString("id-ID") : "…"}
+      </span>
+      <span className="polaroid-stat">
+        <MessageCircle aria-hidden="true" size={13} />
+        {stats ? stats.comments.toLocaleString("id-ID") : "…"}
+      </span>
+    </span>
+  );
 }
 
 function MemoryLightbox({
@@ -773,10 +868,6 @@ function MemoryLightbox({
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
-  const [featuredMemoryId, setFeaturedMemoryId] = useState("");
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const carouselScrollTargetRef = useRef(0);
-  const carouselAnimationFrameRef = useRef<number | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -796,8 +887,7 @@ export function MemoryGallery() {
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
-  const featuredMemory =
-    memories.find((memory) => memory.id === featuredMemoryId) ?? memories[0];
+  const featuredMemory = memories[0];
   const visibleMemories = useMemo(() => {
     const query = searchTerm.trim().toLocaleLowerCase();
     if (!query) return memories;
@@ -807,6 +897,22 @@ export function MemoryGallery() {
         memory.description.toLocaleLowerCase().includes(query),
     );
   }, [memories, searchTerm]);
+  const monthGroups = useMemo(() => {
+    const groups: { label: string; items: Memory[] }[] = [];
+    const byLabel = new Map<string, Memory[]>();
+    for (const memory of visibleMemories) {
+      const label = memoryMonthLabel(memory);
+      const existing = byLabel.get(label);
+      if (existing) {
+        existing.push(memory);
+      } else {
+        const items = [memory];
+        byLabel.set(label, items);
+        groups.push({ label, items });
+      }
+    }
+    return groups;
+  }, [visibleMemories]);
 
   const previews = useMemo(
     () => files.map((file) => ({ file, url: URL.createObjectURL(file) })),
@@ -836,70 +942,6 @@ export function MemoryGallery() {
     }
   }, [showPhotoUpload]);
 
-  useEffect(() => {
-    if (!configured || error || loading || !visibleMemories.length) return;
-
-    const carousel = carouselRef.current;
-    if (!carousel) return;
-
-    function handleWheel(event: WheelEvent) {
-      const currentCarousel = carouselRef.current;
-      if (!currentCarousel) return;
-
-      if (
-        window.innerWidth <= 850 ||
-        Math.abs(event.deltaY) <= Math.abs(event.deltaX)
-      ) {
-        return;
-      }
-
-      const maxScrollLeft =
-        currentCarousel.scrollWidth - currentCarousel.clientWidth;
-      const currentTarget =
-        carouselAnimationFrameRef.current === null
-          ? currentCarousel.scrollLeft
-          : carouselScrollTargetRef.current;
-      const nextTarget = Math.max(
-        0,
-        Math.min(maxScrollLeft, currentTarget + event.deltaY),
-      );
-      if (nextTarget === currentTarget) return;
-
-      event.preventDefault();
-      carouselScrollTargetRef.current = nextTarget;
-      if (carouselAnimationFrameRef.current !== null) return;
-
-      function animateScroll() {
-        const element = carouselRef.current;
-        if (!element) {
-          carouselAnimationFrameRef.current = null;
-          return;
-        }
-
-        const remaining = carouselScrollTargetRef.current - element.scrollLeft;
-        if (Math.abs(remaining) < 1) {
-          element.scrollLeft = carouselScrollTargetRef.current;
-          carouselAnimationFrameRef.current = null;
-          return;
-        }
-
-        element.scrollLeft += remaining * 0.16;
-        carouselAnimationFrameRef.current =
-          requestAnimationFrame(animateScroll);
-      }
-
-      carouselAnimationFrameRef.current = requestAnimationFrame(animateScroll);
-    }
-
-    carousel.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      carousel.removeEventListener("wheel", handleWheel);
-      if (carouselAnimationFrameRef.current !== null) {
-        cancelAnimationFrame(carouselAnimationFrameRef.current);
-        carouselAnimationFrameRef.current = null;
-      }
-    };
-  }, [configured, error, loading, visibleMemories.length]);
 
   useEffect(() => {
     let active = true;
@@ -993,11 +1035,6 @@ export function MemoryGallery() {
     },
     [memories, selected],
   );
-
-  function featureMemory(memory: Memory) {
-    setFeaturedMemoryId(memory.id);
-    document.getElementById("home")?.scrollIntoView({ behavior: "smooth" });
-  }
 
   async function submitAdminCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1307,111 +1344,123 @@ export function MemoryGallery() {
 
   return (
     <>
-      <aside aria-label="Navigasi situs" className="stream-rail">
-        <a aria-label="Our Little World" className="stream-logo-mark" href="#home">U</a>
-        <nav className="stream-rail-nav">
-          <a aria-label="Beranda" href="#home" title="Beranda"><House size={19} /></a>
-          <a aria-label="Cari kenangan" href="#memory-search" title="Cari kenangan"><Search size={19} /></a>
-          <a aria-label="Semua kenangan" href="#album" title="Semua kenangan"><Clapperboard size={19} /></a>
+      <header className="book-header">
+        <a className="book-wordmark" href="#home">
+          Our Little World
+        </a>
+        <nav aria-label="Navigasi situs" className="book-actions">
+          <a className="book-nav-link" href="#album">
+            Album
+          </a>
+          <a
+            aria-label="Cari kenangan"
+            className="book-icon-button"
+            href="#memory-search"
+            title="Cari kenangan"
+          >
+            <Search size={19} />
+          </a>
           <button
             aria-controls="photo-upload"
             aria-expanded={showPhotoUpload}
             aria-label={showPhotoUpload ? "Tutup panel unggah" : "Tambah kenangan"}
+            className="book-icon-button"
             onClick={() => setShowPhotoUpload((open) => !open)}
             title={showPhotoUpload ? "Tutup panel unggah" : "Tambah kenangan"}
             type="button"
           >
             {showPhotoUpload ? <X size={20} /> : <Plus size={20} />}
           </button>
+          {adminMode ? (
+            <button
+              aria-label="Keluar dari mode admin"
+              className="book-icon-button admin-active"
+              disabled={adminBusy}
+              onClick={() => void logoutAdmin()}
+              title="Keluar dari mode admin"
+              type="button"
+            >
+              <LogOut size={18} />
+            </button>
+          ) : (
+            <button
+              aria-label="Buka mode admin"
+              className="book-icon-button"
+              onClick={() => {
+                setAdminError("");
+                setShowAdminDialog(true);
+              }}
+              title="Mode admin"
+              type="button"
+            >
+              <KeyRound size={18} />
+            </button>
+          )}
         </nav>
-        {adminMode ? (
-          <button
-            aria-label="Keluar dari mode admin"
-            className="stream-admin-button admin-active"
-            disabled={adminBusy}
-            onClick={() => void logoutAdmin()}
-            title="Keluar dari mode admin"
-            type="button"
-          >
-            <LogOut size={18} />
-          </button>
-        ) : (
-          <button
-            aria-label="Buka mode admin"
-            className="stream-admin-button"
-            onClick={() => {
-              setAdminError("");
-              setShowAdminDialog(true);
-            }}
-            title="Mode admin"
-            type="button"
-          >
-            <KeyRound size={18} />
-          </button>
-        )}
-      </aside>
+      </header>
 
-      <div className="stream-content">
-        <header className="stream-topbar">
-          <a className="stream-wordmark" href="#home">
-            <span>UCIII</span> HAPIS
-          </a>
-        </header>
-
-        <section aria-label="Kenangan unggulan" className="stream-hero" id="home">
-          {featuredMemory?.media_type === "video" ? (
-            <video
-              aria-hidden="true"
-              autoPlay
-              className="stream-hero-image"
-              loop
-              muted
-              playsInline
-              preload="metadata"
-              src={featuredMemory.image_url}
-            />
-          ) : featuredMemory ? (
-            <Image
-              alt=""
-              className="stream-hero-image"
-              fill
-              preload
-              sizes="100vw"
-              src={featuredMemory.image_url}
-              unoptimized
-            />
-          ) : null}
-          <div aria-hidden="true" className="stream-hero-shade" />
-          <div className="stream-hero-copy">
-            <span className="stream-eyebrow">
-              <Gamepad2 size={15} /> OUR LITTLE MEMORY
+      <div className="page-wrap">
+        <section aria-label="Sampul buku kenangan" className="book-cover" id="home">
+          <div className="book-cover-copy">
+            <span className="cover-eyebrow">
+              <Gamepad2 size={15} /> Buku kenangan kita berdua
             </span>
-            <h1>{featuredMemory?.title ?? "Cerita kecil, kenangan besar."}</h1>
-            <p>
-              {featuredMemory?.description &&
-              featuredMemory.description !== featuredMemory.title
-                ? featuredMemory.description
-                : "Kumpulan momen kecil yang selalu ingin kita putar kembali."}
+            <h1 className="cover-title">Our Little World</h1>
+            <p className="cover-subtitle">
+              Foto-foto kecil penuh cerita dari dunia Roblox kami, ditempel
+              satu-satu di buku ini.
             </p>
-            <div className="stream-hero-actions">
-              {featuredMemory ? (
-                <button
-                  className="stream-play-button"
-                  onClick={() => setSelected(featuredMemory)}
-                  type="button"
-                >
-                  <Play size={18} fill="currentColor" /> Lihat kenangan
-                </button>
-              ) : (
-                <a className="stream-play-button" href="#album">
-                  <Play size={18} fill="currentColor" /> Jelajahi album
-                </a>
-              )}
-            </div>
-            <span className="stream-hero-count">
+            <span className="cover-count">
               {total} momen tersimpan · Foto dan video kita
             </span>
           </div>
+          {featuredMemory ? (
+            <button
+              aria-label={`Lihat kenangan: ${featuredMemory.title}`}
+              className="cover-polaroid"
+              onClick={() => setSelected(featuredMemory)}
+              type="button"
+            >
+              <span aria-hidden="true" className="tape" />
+              <span className="cover-polaroid-media">
+                {featuredMemory.media_type === "video" ? (
+                  <video
+                    aria-hidden="true"
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="metadata"
+                    src={featuredMemory.image_url}
+                  />
+                ) : (
+                  <Image
+                    alt=""
+                    fill
+                    preload
+                    sizes="(max-width: 700px) 88vw, 430px"
+                    src={featuredMemory.image_url}
+                    unoptimized
+                  />
+                )}
+                {featuredMemory.media_type === "video" && (
+                  <span className="polaroid-play">
+                    <Play fill="currentColor" size={20} />
+                  </span>
+                )}
+              </span>
+              <span className="cover-polaroid-caption">
+                {featuredMemory.title}
+              </span>
+            </button>
+          ) : (
+            <div className="cover-polaroid cover-polaroid-empty">
+              <span aria-hidden="true" className="tape" />
+              <span className="cover-polaroid-note">
+                Polaroid pertama kalian akan menempel di sini.
+              </span>
+            </div>
+          )}
         </section>
 
       <section
@@ -1589,16 +1638,18 @@ export function MemoryGallery() {
 
       <section
         aria-labelledby="gallery-title"
-        className="stream-gallery"
+        className="album-section"
         id="album"
       >
-        <div className="stream-gallery-heading">
+        <div className="album-heading">
           <div>
-            <span className="stream-eyebrow">Koleksi pribadi</span>
+            <span className="cover-eyebrow">
+              <Camera size={14} /> Koleksi pribadi
+            </span>
             <h2 id="gallery-title">Kenangan kita</h2>
-            <p>Pilih satu momen untuk melihat foto, video, dan komentarnya.</p>
+            <p>Ketuk satu polaroid untuk melihat foto, video, dan komentarnya.</p>
           </div>
-          <label className="stream-search" id="memory-search">
+          <label className="album-search" id="memory-search">
             <Search aria-hidden="true" size={17} />
             <input
               aria-label="Cari nama atau caption kenangan"
@@ -1626,68 +1677,87 @@ export function MemoryGallery() {
             <p>Foto tidak dapat dimuat: {error}</p>
           </div>
         ) : loading ? (
-          <div aria-live="polite" className="stream-loading" role="status">
-            <span className="stream-loading-bar" />
+          <div aria-live="polite" className="album-loading" role="status">
+            <span className="album-loading-bar" />
             Memuat kenangan...
           </div>
         ) : memories.length ? (
           visibleMemories.length ? (
-            <div
-              aria-label="Daftar kenangan"
-              className="stream-carousel"
-              ref={carouselRef}
-            >
-              {visibleMemories.map((memory, index) => (
-                <button
-                  aria-label={`Tampilkan ${memory.media_type === "video" ? "video" : "foto"} di beranda: ${memory.title}`}
-                  aria-pressed={featuredMemory?.id === memory.id}
-                  className="stream-card"
-                  key={memory.id}
-                  onClick={() => featureMemory(memory)}
-                  type="button"
-                >
-                  <span className="stream-card-art">
-                    {memory.media_type === "video" ? (
-                      <video
-                        aria-label={memory.title}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        src={memory.image_url}
-                      />
-                    ) : (
-                      <Image
-                        alt={memory.title}
-                        fill
-                        loading="lazy"
-                        sizes="(max-width: 620px) 64vw, (max-width: 1000px) 36vw, 260px"
-                        src={memory.image_url}
-                        unoptimized
-                      />
-                    )}
-                    <span className="stream-card-shade" />
-                    {memory.media_type === "video" && (
-                      <span className="stream-card-type"><Play size={12} fill="currentColor" /> VIDEO</span>
-                    )}
-                    <span className="stream-card-open"><Play size={20} fill="currentColor" /></span>
-                  </span>
-                  <span className="stream-card-copy">
-                    <strong>{memory.title}</strong>
-                    <small>{memory.description && memory.description !== memory.title ? memory.description : "Lihat foto dan komentar"}</small>
-                  </span>
-                  <span className="stream-card-position">{String(index + 1).padStart(2, "0")}</span>
-                </button>
-              ))}
-            </div>
+            monthGroups.map((group) => (
+              <div className="feed-month" key={group.label}>
+                <h3 className="feed-month-title">
+                  <span>{group.label}</span>
+                </h3>
+                <div className="polaroid-grid">
+                  {group.items.map((memory) => (
+                    <button
+                      aria-label={`Buka ${memory.media_type === "video" ? "video" : "foto"}: ${memory.title}`}
+                      className="polaroid"
+                      key={memory.id}
+                      onClick={() => setSelected(memory)}
+                      type="button"
+                    >
+                      <span aria-hidden="true" className="tape" />
+                      <span className="polaroid-media">
+                        {memory.media_type === "video" ? (
+                          <video
+                            aria-label={memory.title}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            src={memory.image_url}
+                          />
+                        ) : (
+                          <Image
+                            alt={memory.title}
+                            fill
+                            loading="lazy"
+                            sizes="(max-width: 620px) 46vw, (max-width: 1000px) 31vw, 300px"
+                            src={memory.image_url}
+                            unoptimized
+                          />
+                        )}
+                        {memory.media_type === "video" && (
+                          <span className="polaroid-play">
+                            <Play fill="currentColor" size={18} />
+                          </span>
+                        )}
+                        {memory.is_favorite && (
+                          <span className="polaroid-fav" title="Favorit">
+                            <Star fill="currentColor" size={12} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="polaroid-caption">
+                        <strong>{memory.title}</strong>
+                        {memory.description &&
+                        memory.description !== memory.title ? (
+                          <small>{memory.description}</small>
+                        ) : null}
+                      </span>
+                      <span className="polaroid-meta">
+                        <span className="polaroid-stamp">
+                          {formatMemoryDate(memory)}
+                        </span>
+                        <MemoryCardStats memoryId={memory.id} />
+                      </span>
+                      {memory.category ? (
+                        <span className="polaroid-tag">{memory.category}</span>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))
           ) : (
-            <div className="stream-empty">
+            <div className="album-empty">
               <Search size={22} />
               <strong>Tidak ada kenangan yang cocok.</strong>
               <span>Coba kata kunci lain.</span>
             </div>
           )
         ) : (
-          <div className="stream-empty">
+          <div className="album-empty">
             <Camera size={24} />
             <strong>Belum ada kenangan.</strong>
             <span>Tambahkan foto pertama kalian dari tombol “Tambah foto”.</span>

@@ -1,6 +1,19 @@
 import type { Metadata } from "next";
+import { Caveat, Nunito } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+
+const handFont = Caveat({
+  subsets: ["latin"],
+  variable: "--font-hand",
+  weight: ["500", "600", "700"],
+});
+
+const sansFont = Nunito({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  weight: ["400", "600", "700", "800", "900"],
+});
 
 export const metadata: Metadata = {
   title: {
@@ -20,10 +33,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id">
+    <html className={`${handFont.variable} ${sansFont.variable}`} lang="id">
       <body>
         <main className="site-main">{children}</main>
-        <Toaster theme="dark" position="bottom-right" richColors />
+        <Toaster theme="light" position="bottom-right" richColors />
         <footer className="site-footer">
           <span>
             Uciii <span aria-hidden="true">✦</span> Hapiss
