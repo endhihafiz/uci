@@ -25,6 +25,11 @@ alter table public.memories
 alter table public.memories
   add column if not exists uploader text;
 
+-- Varian WebP ringan untuk tampilan web. image_url tetap file asli
+-- (untuk unduhan); display_url kosong berarti tampilkan image_url.
+alter table public.memories
+  add column if not exists display_url text;
+
 create index if not exists memories_memory_date_idx
   on public.memories (memory_date desc);
 
@@ -52,7 +57,14 @@ create policy "Anyone can add memories"
     and char_length(btrim(category)) between 1 and 24
     and is_favorite = false
     and memory_date <= current_date
-    and image_url ~ '^https://[^/]+/storage/v1/object/public/memories/.+$'
+    and (
+      image_url ~ '^https://[^/]+\.r2\.dev/memories/.+$'
+      or image_url ~ '^https://[^/]+/storage/v1/object/public/memories/.+$'
+    )
+    and (
+      display_url is null
+      or display_url ~ '^https://[^/]+\.r2\.dev/memories/.+\.webp$'
+    )
   );
 
 create table if not exists public.memory_comments (

@@ -73,6 +73,37 @@ function sanitizeCategoryLabel(raw: string): string {
   return cleaned || DEFAULT_CATEGORY;
 }
 
+// URL yang ditampilkan di web: varian WebP ringan bila ada, kalau tidak
+// file aslinya. Unduhan selalu mengambil file asli lewat /api/download.
+function displayImageUrl(memory: Memory): string {
+  return memory.display_url || memory.image_url;
+}
+
+// Buat varian tampilan WebP ringan (maks 1600px, kualitas 80) di browser.
+// File aslinya tidak disentuh sama sekali. GIF dilewati agar animasinya
+// tetap hidup; kegagalan apa pun berarti tampil memakai file asli.
+async function createDisplayVariant(file: File): Promise<Blob | null> {
+  if (file.type === "image/gif") return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    return await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.8),
+    );
+  } catch {
+    return null;
+  }
+}
+
 function resolveCategory(choice: string, custom: string): string {
   return choice === CUSTOM_CATEGORY
     ? sanitizeCategoryLabel(custom)
@@ -326,7 +357,7 @@ function MemoryLightbox({
         fill: true,
         quality: 90,
         sizes: "(max-width: 620px) calc(100vw - 68px), 524px",
-        src: neighbor.image_url,
+        src: displayImageUrl(neighbor),
       });
       const preloader = new window.Image();
       if (props.srcSet) preloader.srcset = props.srcSet;
@@ -527,57 +558,27 @@ function MemoryLightbox({
   }
 
   async function downloadOriginal() {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      toast.error(
-        `Supabase belum terhubung, jadi ${memory.media_type === "video" ? "video" : "foto"} tidak bisa diunduh.`,
-      );
-      return;
-    }
-
-    const storageBuckets = ["memories", "memory-videos"] as const;
-    let bucket: (typeof storageBuckets)[number] | undefined;
-    let path = "";
-    try {
-      const url = new URL(memory.image_url);
-      for (const candidate of storageBuckets) {
-        const marker = `/storage/v1/object/public/${candidate}/`;
-        const pathStart = url.pathname.indexOf(marker);
-        if (pathStart >= 0) {
-          bucket = candidate;
-          path = decodeURIComponent(
-            url.pathname.slice(pathStart + marker.length),
-          );
-          break;
-        }
-      }
-      if (!bucket || !path) throw new Error("Lokasi file tidak dikenali.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Lokasi file tidak dikenali.",
-      );
-      return;
-    }
-
     setDownloading(true);
     try {
-      const { data, error } = await supabase.storage
-        .from(bucket)
-        .download(path);
-      if (error) throw error;
-
-      const extension = path.match(/\.[a-z0-9]+$/i)?.[0] ?? ".jpg";
+      // Server mengambilkan file aslinya dari penyimpanan (R2 atau
+      // Supabase lama) apa adanya, tanpa kompresi dan format tetap asli.
+      const response = await fetch(`/api/download?id=${memory.id}`);
+      if (!response.ok) {
+        const result: { error?: string } = await response
+          .json()
+          .catch(() => ({}));
+        throw new Error(result.error || "File gagal diambil.");
+      }
+      const data = await response.blob();
+      const disposition = response.headers.get("content-disposition") ?? "";
       const filename =
-        memory.title
-          .normalize("NFKC")
-          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
-          .trim()
-          .replace(/[. ]+$/g, "")
-          .slice(0, 100) || "uci-memory";
+        disposition.match(/filename\*=UTF-8''([^;]+)/)?.[1] ??
+        disposition.match(/filename="([^"]+)"/)?.[1] ??
+        "uci-memory";
       const objectUrl = URL.createObjectURL(data);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = `${filename}${extension}`;
+      link.download = decodeURIComponent(filename);
       document.body.append(link);
       link.click();
       link.remove();
@@ -651,7 +652,7 @@ function MemoryLightbox({
                 preload
                 quality={90}
                 sizes="(max-width: 620px) calc(100vw - 68px), 524px"
-                src={memory.image_url}
+                src={displayImageUrl(memory)}
               />
             )}
             {memory.is_favorite && (
@@ -1001,7 +1002,7 @@ function preloadCoverImage(memory: Memory): Promise<void> {
     alt: "",
     fill: true,
     sizes: COVER_SIZES,
-    src: memory.image_url,
+    src: displayImageUrl(memory),
   });
   const preloader = new window.Image();
   if (props.srcSet) preloader.srcset = props.srcSet;
@@ -1175,7 +1176,7 @@ function CoverPolaroid({
               muted
               playsInline
               preload="metadata"
-              src={fallback.image_url}
+              src={displayImageUrl(fallback)}
             />
           ) : (
             <Image
@@ -1228,7 +1229,7 @@ function CoverPolaroid({
                   fill
                   preload={index === 0}
                   sizes={COVER_SIZES}
-                  src={slotMemory.image_url}
+                  src={displayImageUrl(slotMemory)}
                 />
               </span>
               <span className="cover-polaroid-caption">
@@ -1986,12 +1987,6 @@ export function MemoryGallery() {
       return;
     }
 
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      toast.error("Supabase belum terhubung.");
-      return;
-    }
-
     const title =
       videoCaption.trim() ||
       videoFile.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
@@ -2008,22 +2003,26 @@ export function MemoryGallery() {
           size: videoFile.size,
         }),
       });
-      const signedResult: { error?: string; path?: string; token?: string } =
+      const signedResult: { error?: string; path?: string; uploadUrl?: string } =
         await signedResponse.json();
-      if (!signedResponse.ok || !signedResult.path || !signedResult.token) {
+      if (!signedResponse.ok || !signedResult.path || !signedResult.uploadUrl) {
         throw new Error(
           signedResult.error || "Upload video tidak dapat disiapkan.",
         );
       }
 
       uploadPath = signedResult.path;
-      const { error: uploadError } = await supabase.storage
-        .from("memory-videos")
-        .uploadToSignedUrl(uploadPath, signedResult.token, videoFile, {
-          cacheControl: "31536000",
-          contentType: videoFile.type,
-        });
-      if (uploadError) throw uploadError;
+      const uploadResponse = await fetch(signedResult.uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "Content-Type": videoFile.type,
+        },
+        body: videoFile,
+      });
+      if (!uploadResponse.ok) {
+        throw new Error(`Unggahan video ditolak penyimpanan (${uploadResponse.status}).`);
+      }
 
       const saveResponse = await fetch("/api/admin/videos", {
         method: "POST",
@@ -2060,11 +2059,11 @@ export function MemoryGallery() {
           if (!cleanupResponse.ok) {
             const cleanupResult: { error?: string } =
               await cleanupResponse.json();
-            cleanupMessage = ` File yang belum tercatat mungkin perlu dibersihkan di Supabase: ${cleanupResult.error || "gagal dibersihkan"}`;
+            cleanupMessage = ` File yang belum tercatat mungkin perlu dibersihkan manual: ${cleanupResult.error || "gagal dibersihkan"}`;
           }
         } catch {
           cleanupMessage =
-            " File yang belum tercatat mungkin perlu dibersihkan manual di Supabase Storage.";
+            " File yang belum tercatat mungkin perlu dibersihkan manual di penyimpanan.";
         }
       }
       toast.error(
@@ -2096,24 +2095,82 @@ export function MemoryGallery() {
 
     try {
       for (const file of files) {
-        const safeName = file.name.replace(/[^\w.-]+/g, "-");
-        const path = `${new Date().getFullYear()}/${crypto.randomUUID()}-${safeName}`;
-        const { error: uploadError } = await supabase.storage
-          .from("memories")
-          .upload(path, file, {
-            cacheControl: "31536000",
-            contentType: file.type,
-            upsert: false,
+        // Minta presigned URL ke server, lalu unggah file aslinya
+        // langsung ke R2 tanpa kompresi.
+        let imageUrl = "";
+        let displayUrl: string | null = null;
+        try {
+          const signedResponse = await fetch("/api/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contentType: file.type,
+              size: file.size,
+              filename: file.name,
+            }),
           });
+          const signedResult: {
+            error?: string;
+            path?: string;
+            uploadUrl?: string;
+            imageUrl?: string;
+          } = await signedResponse.json();
+          if (!signedResponse.ok || !signedResult.path || !signedResult.uploadUrl || !signedResult.imageUrl) {
+            throw new Error(signedResult.error || "Unggahan tidak dapat disiapkan.");
+          }
+          const uploadResponse = await fetch(signedResult.uploadUrl, {
+            method: "PUT",
+            headers: {
+              "Cache-Control": "public, max-age=31536000, immutable",
+              "Content-Type": file.type,
+            },
+            body: file,
+          });
+          if (!uploadResponse.ok) {
+            throw new Error(
+              `Unggahan ditolak penyimpanan (${uploadResponse.status}).`,
+            );
+          }
+          imageUrl = signedResult.imageUrl;
 
-        if (uploadError) {
-          failures.push(`${file.name}: ${uploadError.message}`);
+          // Varian WebP ringan untuk tampilan; gagal pun tidak apa-apa,
+          // galeri akan menampilkan file aslinya.
+          const variant = await createDisplayVariant(file);
+          if (variant && variant.size > 0) {
+            try {
+              const variantSigned = await fetch("/api/upload-url", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contentType: "image/webp",
+                  size: variant.size,
+                  displayForPath: signedResult.path,
+                }),
+              });
+              const variantResult: { uploadUrl?: string; imageUrl?: string } =
+                await variantSigned.json();
+              if (variantSigned.ok && variantResult.uploadUrl && variantResult.imageUrl) {
+                const variantUpload = await fetch(variantResult.uploadUrl, {
+                  method: "PUT",
+                  headers: {
+                    "Cache-Control": "public, max-age=31536000, immutable",
+                    "Content-Type": "image/webp",
+                  },
+                  body: variant,
+                });
+                if (variantUpload.ok) displayUrl = variantResult.imageUrl;
+              }
+            } catch {
+              displayUrl = null;
+            }
+          }
+        } catch (uploadError) {
+          failures.push(
+            `${file.name}: ${uploadError instanceof Error ? uploadError.message : "gagal diunggah"}`,
+          );
           failedFiles.push(file);
           continue;
         }
-
-        const imageUrl = supabase.storage.from("memories").getPublicUrl(path)
-          .data.publicUrl;
         const title =
           caption.trim() ||
           file.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
@@ -2130,7 +2187,12 @@ export function MemoryGallery() {
         // belum ditambahkan; coba kombinasi dari yang paling lengkap
         // sampai yang paling dasar agar unggahan tidak gagal karenanya.
         // Label pilihan tersimpan begitu kebijakan database diperbarui.
+        const withDisplay = displayUrl
+          ? { ...baseFields, display_url: displayUrl }
+          : baseFields;
         const insertAttempts = [
+          { ...withDisplay, category: chosenCategory, uploader },
+          { ...withDisplay, category: chosenCategory },
           { ...baseFields, category: chosenCategory, uploader },
           { ...baseFields, category: chosenCategory },
           { ...baseFields, category: LEGACY_CATEGORY, uploader },
@@ -2146,7 +2208,7 @@ export function MemoryGallery() {
 
         if (insertError) {
           failures.push(
-            `${file.name}: ${insertError.message} (file mungkin perlu dihapus dari Storage di Supabase Dashboard)`,
+            `${file.name}: ${insertError.message} (file mungkin perlu dihapus manual dari penyimpanan)`,
           );
           failedFiles.push(file);
         }
@@ -2623,7 +2685,7 @@ export function MemoryGallery() {
                             fill
                             loading="lazy"
                             sizes="(max-width: 620px) 46vw, (max-width: 1000px) 31vw, 300px"
-                            src={memory.image_url}
+                            src={displayImageUrl(memory)}
                           />
                         )}
                         {memory.media_type === "video" && (

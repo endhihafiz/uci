@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { hasSameOrigin, isValidAdminSession } from "@/lib/admin-server";
 import {
-  createAdminSupabaseClient,
-  hasSameOrigin,
-  isValidAdminSession,
-} from "@/lib/admin-server";
+  createR2PresignedPutUrl,
+  getR2Config,
+  r2PublicUrl,
+} from "@/lib/r2-server";
+
+// Presigned URL unggahan video admin ke Cloudflare R2. Tipe dan ukuran
+// divalidasi di sini dan ikut ditandatangani.
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
@@ -42,19 +46,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const supabase = createAdminSupabaseClient();
-  if (!supabase) {
-    return NextResponse.json({ error: "Konfigurasi Supabase server belum lengkap." }, { status: 503 });
+  const config = getR2Config();
+  if (!config) {
+    return NextResponse.json(
+      { error: "Penyimpanan video belum terhubung." },
+      { status: 503 },
+    );
   }
 
-  const path = `${new Date().getUTCFullYear()}/${randomUUID()}.${VIDEO_TYPES[body.contentType]}`;
-  const { data, error } = await supabase.storage
-    .from("memory-videos")
-    .createSignedUploadUrl(path);
+  const path = `memory-videos/${new Date().getUTCFullYear()}/${randomUUID()}.${VIDEO_TYPES[body.contentType]}`;
+  const uploadUrl = createR2PresignedPutUrl(
+    config,
+    path,
+    body.contentType,
+    body.size,
+    1800,
+  );
 
-  if (error) {
-    return NextResponse.json({ error: `Upload video tidak dapat disiapkan: ${error.message}` }, { status: 500 });
-  }
-
-  return NextResponse.json({ path, token: data.token });
+  return NextResponse.json({
+    path,
+    uploadUrl,
+    imageUrl: r2PublicUrl(config, path),
+  });
 }

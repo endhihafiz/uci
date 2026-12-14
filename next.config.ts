@@ -14,6 +14,12 @@ const nextConfig: NextConfig = {
         hostname: "**.supabase.co",
         pathname: "/storage/v1/object/public/memories/**",
       },
+      {
+        // Foto baru tinggal di Cloudflare R2 (alamat publik r2.dev).
+        protocol: "https",
+        hostname: "**.r2.dev",
+        pathname: "/memories/**",
+      },
     ],
   },
 };

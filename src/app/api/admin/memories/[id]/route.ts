@@ -4,6 +4,11 @@ import {
   hasSameOrigin,
   isValidAdminSession,
 } from "@/lib/admin-server";
+import {
+  deleteR2Object,
+  getR2Config,
+  r2PathFromPublicUrl,
+} from "@/lib/r2-server";
 
 const STORAGE_PUBLIC_PREFIX = "/storage/v1/object/public/";
 const STORAGE_BUCKETS = new Set(["memories", "memory-videos"]);
@@ -31,11 +36,27 @@ export async function DELETE(
     return NextResponse.json({ error: "Konfigurasi Supabase server belum lengkap." }, { status: 503 });
   }
 
-  const { data: memory, error: findError } = await supabase
+  // Kolom display_url mungkin belum ditambahkan di database; coba
+  // dengan kolom itu dulu, mundur ke pilihan dasar bila ditolak.
+  let memory: { id: string; image_url: string; display_url?: string | null } | null =
+    null;
+  let findError: { message: string } | null = null;
+  const withDisplay = await supabase
     .from("memories")
-    .select("id,image_url")
+    .select("id,image_url,display_url")
     .eq("id", id)
     .maybeSingle();
+  if (withDisplay.error) {
+    const basic = await supabase
+      .from("memories")
+      .select("id,image_url")
+      .eq("id", id)
+      .maybeSingle();
+    memory = basic.data;
+    findError = basic.error;
+  } else {
+    memory = withDisplay.data;
+  }
 
   if (findError) {
     return NextResponse.json({ error: `Foto gagal ditemukan: ${findError.message}` }, { status: 500 });
@@ -44,29 +65,35 @@ export async function DELETE(
     return NextResponse.json({ error: "Foto tidak ditemukan." }, { status: 404 });
   }
 
-  const projectOrigin = new URL(projectUrl).origin;
-  let objectPath: string;
-  let storageBucket: string;
-  try {
-    const imageUrl = new URL(memory.image_url);
-    const pathStart = imageUrl.pathname.indexOf(STORAGE_PUBLIC_PREFIX);
-    if (imageUrl.origin !== projectOrigin || pathStart < 0) {
-      throw new Error("Lokasi file Storage tidak cocok dengan proyek Supabase.");
+  // File baru tinggal di R2; kenangan lama masih di Supabase Storage
+  // sampai migrasi selesai. Keduanya harus bisa dihapus dari sini.
+  const r2 = getR2Config();
+  const r2Path = r2 ? r2PathFromPublicUrl(r2, memory.image_url) : null;
+  let legacyBucket: string | null = null;
+  let legacyPath = "";
+  if (!r2Path) {
+    try {
+      const projectOrigin = new URL(projectUrl).origin;
+      const imageUrl = new URL(memory.image_url);
+      const pathStart = imageUrl.pathname.indexOf(STORAGE_PUBLIC_PREFIX);
+      if (imageUrl.origin !== projectOrigin || pathStart < 0) {
+        throw new Error("Lokasi file tidak cocok dengan penyimpanan situs ini.");
+      }
+      const [bucket, ...pathSegments] = imageUrl.pathname
+        .slice(pathStart + STORAGE_PUBLIC_PREFIX.length)
+        .split("/");
+      if (!bucket || !STORAGE_BUCKETS.has(bucket)) {
+        throw new Error("Bucket file tidak dikenali.");
+      }
+      legacyBucket = bucket;
+      legacyPath = decodeURIComponent(pathSegments.join("/"));
+      if (!legacyPath) throw new Error("Lokasi file kosong.");
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "Lokasi file tidak valid." },
+        { status: 500 },
+      );
     }
-    const [bucket, ...pathSegments] = imageUrl.pathname
-      .slice(pathStart + STORAGE_PUBLIC_PREFIX.length)
-      .split("/");
-    if (!bucket || !STORAGE_BUCKETS.has(bucket)) {
-      throw new Error("Bucket file Storage tidak dikenali.");
-    }
-    storageBucket = bucket;
-    objectPath = decodeURIComponent(pathSegments.join("/"));
-    if (!objectPath) throw new Error("Lokasi file Storage kosong.");
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Lokasi file Storage tidak valid." },
-      { status: 500 },
-    );
   }
 
   const { error: deleteError } = await supabase.from("memories").delete().eq("id", id);
@@ -74,11 +101,33 @@ export async function DELETE(
     return NextResponse.json({ error: `Foto gagal dihapus: ${deleteError.message}` }, { status: 500 });
   }
 
-  const { error: storageError } = await supabase.storage.from(storageBucket).remove([objectPath]);
-  return NextResponse.json({
-    deleted: true,
-    warning: storageError
-      ? `Data foto terhapus, tetapi file Storage perlu dibersihkan manual: ${storageError.message}`
-      : null,
-  });
+  let storageWarning: string | null = null;
+  // Varian tampilan WebP ikut dibersihkan bila ada.
+  const displayPath =
+    r2 && memory.display_url
+      ? r2PathFromPublicUrl(r2, memory.display_url)
+      : null;
+  if (r2 && displayPath) {
+    try {
+      await deleteR2Object(r2, displayPath);
+    } catch {
+      storageWarning =
+        "Data foto terhapus, tetapi varian tampilan di R2 perlu dibersihkan manual.";
+    }
+  }
+  if (r2 && r2Path) {
+    try {
+      await deleteR2Object(r2, r2Path);
+    } catch (error) {
+      storageWarning = `Data foto terhapus, tetapi file di R2 perlu dibersihkan manual: ${error instanceof Error ? error.message : "penyimpanan tidak menjawab"}`;
+    }
+  } else if (legacyBucket) {
+    const { error: storageError } = await supabase.storage
+      .from(legacyBucket)
+      .remove([legacyPath]);
+    if (storageError) {
+      storageWarning = `Data foto terhapus, tetapi file Storage perlu dibersihkan manual: ${storageError.message}`;
+    }
+  }
+  return NextResponse.json({ deleted: true, warning: storageWarning });
 }

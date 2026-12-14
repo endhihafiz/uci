@@ -4,6 +4,12 @@ import {
   hasSameOrigin,
   isValidAdminSession,
 } from "@/lib/admin-server";
+import {
+  deleteR2Object,
+  getR2Config,
+  headR2Object,
+  r2PublicUrl,
+} from "@/lib/r2-server";
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
@@ -11,7 +17,7 @@ const VIDEO_TYPES: Record<string, string> = {
   "video/quicktime": "mov",
   "video/webm": "webm",
 };
-const VIDEO_PATH_PATTERN = /^\d{4}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(mp4|mov|webm)$/i;
+const VIDEO_PATH_PATTERN = /^memory-videos\/\d{4}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(mp4|mov|webm)$/i;
 
 const UPLOADER_NAMES = new Set(["Hapis", "Uci"]);
 
@@ -66,33 +72,28 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = createAdminSupabaseClient();
-  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!supabase || !projectUrl) {
-    return NextResponse.json({ error: "Konfigurasi Supabase server belum lengkap." }, { status: 503 });
+  const r2 = getR2Config();
+  if (!supabase || !r2) {
+    return NextResponse.json({ error: "Konfigurasi server belum lengkap." }, { status: 503 });
   }
 
-  const separator = body.path.lastIndexOf("/");
-  const folder = body.path.slice(0, separator);
-  const filename = body.path.slice(separator + 1);
-  const { data: objects, error: listError } = await supabase.storage
-    .from("memory-videos")
-    .list(folder, { search: filename, limit: 10 });
-
-  if (listError) {
-    return NextResponse.json({ error: `File video gagal diperiksa: ${listError.message}` }, { status: 500 });
+  const filename = body.path.slice(body.path.lastIndexOf("/") + 1);
+  let object: { contentType: string; size: number } | null;
+  try {
+    object = await headR2Object(r2, body.path);
+  } catch (error) {
+    return NextResponse.json(
+      { error: `File video gagal diperiksa: ${error instanceof Error ? error.message : "penyimpanan tidak menjawab"}` },
+      { status: 500 },
+    );
   }
-
-  const object = objects?.find((item) => item.name === filename);
-  const metadata = object?.metadata as { mimetype?: unknown; size?: unknown } | null;
-  const contentType = typeof metadata?.mimetype === "string" ? metadata.mimetype : "";
-  const expectedExtension = VIDEO_TYPES[contentType];
+  const expectedExtension = object ? VIDEO_TYPES[object.contentType] : undefined;
   if (
     !object ||
     !expectedExtension ||
     !filename.toLowerCase().endsWith(`.${expectedExtension}`) ||
-    typeof metadata?.size !== "number" ||
-    metadata.size < 1 ||
-    metadata.size > MAX_VIDEO_BYTES
+    object.size < 1 ||
+    object.size > MAX_VIDEO_BYTES
   ) {
     return NextResponse.json(
       { error: "File belum terunggah dengan lengkap, formatnya tidak didukung, atau ukurannya melebihi 50 MB." },
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
       : null;
 
   const category = sanitizeCategory(body.category);
-  const imageUrl = supabase.storage.from("memory-videos").getPublicUrl(body.path).data.publicUrl;
+  const imageUrl = r2PublicUrl(r2, body.path);
   const baseFields = {
     title: body.title.trim(),
     description: "",
@@ -149,11 +150,16 @@ export async function POST(request: NextRequest) {
   const { data: memory, error: insertError } = insertResult;
 
   if (insertError) {
-    const { error: cleanupError } = await supabase.storage.from("memory-videos").remove([body.path]);
+    let cleanupError: Error | null = null;
+    try {
+      await deleteR2Object(r2, body.path);
+    } catch (error) {
+      cleanupError = error instanceof Error ? error : new Error("gagal dibersihkan");
+    }
     return NextResponse.json(
       {
         error: `Data video gagal disimpan: ${insertError.message}`,
-        warning: cleanupError ? `File Storage juga gagal dibersihkan: ${cleanupError.message}` : null,
+        warning: cleanupError ? `File juga gagal dibersihkan: ${cleanupError.message}` : null,
       },
       { status: 500 },
     );
@@ -173,11 +179,12 @@ export async function DELETE(request: NextRequest) {
   }
 
   const supabase = createAdminSupabaseClient();
-  if (!supabase) {
-    return NextResponse.json({ error: "Konfigurasi Supabase server belum lengkap." }, { status: 503 });
+  const r2 = getR2Config();
+  if (!supabase || !r2) {
+    return NextResponse.json({ error: "Konfigurasi server belum lengkap." }, { status: 503 });
   }
 
-  const imageUrl = supabase.storage.from("memory-videos").getPublicUrl(body.path).data.publicUrl;
+  const imageUrl = r2PublicUrl(r2, body.path);
   const { data: existingMemory, error: findError } = await supabase
     .from("memories")
     .select("id")
@@ -191,9 +198,13 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Video sudah tersimpan di album dan tidak dapat dibersihkan melalui endpoint unggah." }, { status: 409 });
   }
 
-  const { error } = await supabase.storage.from("memory-videos").remove([body.path]);
-  if (error) {
-    return NextResponse.json({ error: `File video gagal dibersihkan: ${error.message}` }, { status: 500 });
+  try {
+    await deleteR2Object(r2, body.path);
+  } catch (error) {
+    return NextResponse.json(
+      { error: `File video gagal dibersihkan: ${error instanceof Error ? error.message : "penyimpanan tidak menjawab"}` },
+      { status: 500 },
+    );
   }
   return NextResponse.json({ deleted: true });
 }
