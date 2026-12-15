@@ -1564,6 +1564,8 @@ button:disabled {
 .original-fullscreen {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 90;
   overflow: hidden;
   background: #000;
@@ -1574,6 +1576,7 @@ button:disabled {
 }
 
 .original-fullscreen-img {
+  display: block;
   position: absolute;
   inset: 0;
   width: 100%;

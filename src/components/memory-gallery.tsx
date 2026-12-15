@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   getMissingSupabaseVariables,
@@ -284,6 +285,8 @@ function MemoryLightbox({
   onEnsureLike,
   onToggleLike,
   onCommentCountChange,
+  originalOpen,
+  onOriginalOpenChange,
 }: {
   memory: Memory;
   neighbors: Memory[];
@@ -296,9 +299,11 @@ function MemoryLightbox({
   onEnsureLike: (memoryId: string) => void;
   onToggleLike: (memoryId: string) => void;
   onCommentCountChange: (memoryId: string, delta: number) => void;
+  originalOpen: boolean;
+  onOriginalOpenChange: (open: boolean) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
-  const [originalOpen, setOriginalOpen] = useState(false);
+  const setOriginalOpen = onOriginalOpenChange;
   const [originalLoading, setOriginalLoading] = useState(false);
   const [originalReady, setOriginalReady] = useState(false);
   const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
@@ -339,7 +344,6 @@ function MemoryLightbox({
   if (shownMemoryId !== memory.id) {
     setShownMemoryId(memory.id);
     setDownloading(false);
-    setOriginalOpen(false);
     setOriginalLoading(false);
     setOriginalReady(false);
     setZoom({ scale: 1, x: 0, y: 0 });
@@ -597,35 +601,50 @@ function MemoryLightbox({
     };
   }
 
+  // Penahan yang pasti sudah ada di cache browser: rendisi optimizer
+  // yang sama dengan yang tampil di lightbox (atau WebP ringan bila
+  // ada). Overlay menampilkan ini duluan seketika, jadi tidak pernah
+  // hitam kosong sambil menunggu file asli yang besar.
+  const placeholderSrc = memory.display_url
+    ? memory.display_url
+    : `/_next/image?url=${encodeURIComponent(memory.image_url)}&w=1080&q=75`;
+  const [overlayImgLoaded, setOverlayImgLoaded] = useState(false);
+
   function openOriginalQuality() {
     if (memory.media_type === "video" || originalOpen) return;
+    setOverlayImgLoaded(false);
     setOriginalOpen(true);
-    setOriginalReady(false);
-    setZoom({ scale: 1, x: 0, y: 0 });
-    if (!memory.display_url || memory.display_url === memory.image_url) {
-      setOriginalReady(true);
-      setOriginalLoading(false);
-      return;
-    }
-    setOriginalLoading(true);
+  }
+
+  // Muat file asli di latar begitu overlay dibuka (juga saat dibuka
+  // kembali lewat tombol forward browser).
+  useEffect(() => {
+    if (!originalOpen) return;
+    void Promise.resolve().then(() => {
+      setZoom({ scale: 1, x: 0, y: 0 });
+      setOriginalReady(false);
+      setOriginalLoading(true);
+    });
     const targetId = memory.id;
     const preloader = new window.Image();
+    // Jangan gerbangi penukaran pada decode(): promise itu bisa
+    // menolak (EncodingError) untuk gambar lintas-origin tanpa CORS
+    // dari r2.dev walaupun gambarnya sendiri termuat baik sebagai
+    // <img>. Pakai onload/onerror biasa; kalaupun preload gagal,
+    // tetap tukar src overlay ke file asli dan biarkan <img> overlay
+    // yang memutuskan (onError-nya mengembalikan penahan + toast).
+    preloader.onload = () => {
+      if (memoryIdRef.current !== targetId) return;
+      setOriginalReady(true);
+      setOriginalLoading(false);
+    };
+    preloader.onerror = () => {
+      if (memoryIdRef.current !== targetId) return;
+      setOriginalReady(true);
+      setOriginalLoading(false);
+    };
     preloader.src = memory.image_url;
-    preloader
-      .decode()
-      .then(() => {
-        if (memoryIdRef.current === targetId) setOriginalReady(true);
-      })
-      .catch(() => {
-        if (memoryIdRef.current === targetId)
-          toast.error(
-            "Foto kualitas asli gagal dimuat, yang tampil versi ringannya.",
-          );
-      })
-      .finally(() => {
-        if (memoryIdRef.current === targetId) setOriginalLoading(false);
-      });
-  }
+  }, [originalOpen, memory.id, memory.image_url, memory.display_url]);
 
   function closeOriginalQuality() {
     if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
@@ -636,6 +655,7 @@ function MemoryLightbox({
     setOriginalOpen(false);
     setOriginalLoading(false);
     setOriginalReady(false);
+    setOverlayImgLoaded(false);
     setZoom({ scale: 1, x: 0, y: 0 });
   }
 
@@ -932,7 +952,7 @@ function MemoryLightbox({
           {memory.media_type !== "video" && (
             <p className="detail-download-note">
               Yang tampil di sini versi ringannya (burik), kalo mau
-              kualitas HD nya pencet fotonya biar layar penuh atau Unduh saja yaww
+              kualitas HD nya pencet fotonya biar layar penuh yaww
             </p>
           )}
           <nav aria-label="Navigasi kenangan" className="detail-nav">
@@ -1122,7 +1142,9 @@ function MemoryLightbox({
           </section>
         </div>
       </section>
-      {originalOpen && memory.media_type !== "video" && (
+      {originalOpen &&
+        memory.media_type !== "video" &&
+        createPortal(
         <div
           aria-label={`${memory.title}, kualitas asli layar penuh. Pencet untuk menutup, klik dua kali atau cubit untuk zoom.`}
           className="original-fullscreen"
@@ -1148,12 +1170,22 @@ function MemoryLightbox({
             alt={memory.title}
             className="original-fullscreen-img"
             draggable={false}
-            src={originalReady ? memory.image_url : displayImageUrl(memory)}
+            onLoad={() => setOverlayImgLoaded(true)}
+            onError={() => {
+              setOverlayImgLoaded(true);
+              if (originalReady) {
+                setOriginalReady(false);
+                toast.error(
+                  "Foto kualitas asli gagal dimuat, yang tampil versi ringannya.",
+                );
+              }
+            }}
+            src={originalReady ? memory.image_url : placeholderSrc}
             style={{
               transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
             }}
           />
-          {originalLoading && (
+          {(originalLoading || !overlayImgLoaded) && (
             <span className="detail-original-loading" role="status">
               <span className="detail-original-spinner" />
               Memuat kualitas asli...
@@ -1164,8 +1196,9 @@ function MemoryLightbox({
               ? "Seret untuk menggeser · klik dua kali untuk kembali"
               : "Kualitas asli · klik dua kali / cubit untuk zoom · pencet untuk menutup"}
           </span>
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
     </div>
   );
 }
@@ -1580,6 +1613,7 @@ function CoverAvatars() {
 export function MemoryGallery() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [selected, setSelected] = useState<Memory | null>(null);
+  const [originalOpen, setOriginalOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -1670,6 +1704,82 @@ export function MemoryGallery() {
     }
     window.scrollTo(0, 0);
   }, []);
+
+  // Navigasi back HP (tombol/gestur Android) menutup bertahap:
+  // back sekali menutup layar penuh, back lagi menutup lightbox,
+  // back berikutnya baru meninggalkan halaman seperti biasa.
+  // Kedalaman lapisan disimpan di history.state.uciLayer
+  // (0 = galeri, 1 = lightbox, 2 = layar penuh kualitas asli).
+  const historyDepthRef = useRef(0);
+  const desiredDepth = originalOpen && selected ? 2 : selected ? 1 : 0;
+  const memoriesRef = useRef(memories);
+  useEffect(() => {
+    memoriesRef.current = memories;
+  }, [memories]);
+
+  useEffect(() => {
+    // Normalisasi entri awal (mis. setelah reload saat lightbox
+    // terbuka) supaya back pertama tidak terasa kosong.
+    const state = window.history.state as { uciLayer?: number } | null;
+    if (state?.uciLayer) {
+      window.history.replaceState(
+        { ...state, uciLayer: 0 },
+        "",
+        window.location.href,
+      );
+    }
+    historyDepthRef.current = 0;
+
+    function onPopState(event: PopStateEvent) {
+      const layer =
+        (event.state as { uciLayer?: number; uciMemoryId?: string } | null)
+          ?.uciLayer ?? 0;
+      historyDepthRef.current = layer;
+      if (layer >= 1) {
+        const memoryId = (
+          event.state as { uciMemoryId?: string } | null
+        )?.uciMemoryId;
+        const memory = memoriesRef.current.find(
+          (item) => item.id === memoryId,
+        );
+        if (memory) setSelected(memory);
+      } else {
+        setSelected(null);
+      }
+      setOriginalOpen(layer >= 2);
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const current = historyDepthRef.current;
+    if (desiredDepth > current) {
+      // Buka lapisan baru: satu entri history per lapisan.
+      for (let layer = current + 1; layer <= desiredDepth; layer += 1) {
+        window.history.pushState(
+          {
+            ...(window.history.state as object | null),
+            uciLayer: layer,
+            uciMemoryId: selected?.id,
+          },
+          "",
+          window.location.href,
+        );
+      }
+      historyDepthRef.current = desiredDepth;
+    } else if (desiredDepth < current) {
+      // Ditutup lewat UI (ketuk/Esc/X/hapus): mundur di history
+      // sejauh lapisan yang ditutup supaya tidak ada entri sisa
+      // yang membuat back berikutnya terasa kosong. popstate yang
+      // menyusul hanya menyelaraskan keadaan yang sudah sama.
+      historyDepthRef.current = desiredDepth;
+      window.history.go(desiredDepth - current);
+    }
+    // Pindah foto Sebelum/Berikut tidak mengubah kedalaman,
+    // jadi tidak menambah entri history.
+  }, [desiredDepth, selected?.id]);
 
   useEffect(() => {
     let active = true;
@@ -2093,6 +2203,7 @@ export function MemoryGallery() {
     (direction: -1 | 1) => {
       const index = memories.findIndex((memory) => memory.id === selected?.id);
       if (index < 0 || !memories.length) return;
+      setOriginalOpen(false);
       setSelected(
         memories[(index + direction + memories.length) % memories.length],
       );
@@ -2180,6 +2291,7 @@ export function MemoryGallery() {
       setMemories((current) =>
         current.filter((memory) => memory.id !== selected.id),
       );
+      setOriginalOpen(false);
       setSelected(null);
       if (result.warning) toast.warning(result.warning);
       else toast.success("Foto dan komentarnya berhasil dihapus.");
@@ -3053,7 +3165,12 @@ export function MemoryGallery() {
           likeState={likeStates.get(selected.id)}
           memory={selected}
           neighbors={lightboxNeighbors}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setOriginalOpen(false);
+            setSelected(null);
+          }}
+          onOriginalOpenChange={setOriginalOpen}
+          originalOpen={originalOpen}
           onCommentCountChange={bumpCommentCount}
           onDeletePhoto={() => void deleteMemory()}
           onEnsureLike={ensureLikeState}
