@@ -300,6 +300,8 @@ function MemoryLightbox({
   const [downloading, setDownloading] = useState(false);
   const [originalOpen, setOriginalOpen] = useState(false);
   const [originalLoading, setOriginalLoading] = useState(false);
+  const [originalReady, setOriginalReady] = useState(false);
+  const [zoom, setZoom] = useState({ scale: 1, x: 0, y: 0 });
   const [comments, setComments] = useState<MemoryComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState("");
@@ -339,6 +341,8 @@ function MemoryLightbox({
     setDownloading(false);
     setOriginalOpen(false);
     setOriginalLoading(false);
+    setOriginalReady(false);
+    setZoom({ scale: 1, x: 0, y: 0 });
     setComments([]);
     setCommentsLoading(true);
     setCommentsError("");
@@ -566,26 +570,57 @@ function MemoryLightbox({
   }
 
   // Pencet foto untuk membuka kualitas asli (file original di R2, tanpa
-  // optimizer) layar penuh. Overlay-nya menutupi seluruh layar; di
-  // browser yang mendukung, sekalian masuk mode fullscreen beneran.
-  // iOS Safari tidak mendukung fullscreen untuk elemen biasa, jadi di
-  // sana overlay fixed-nya saja yang bekerja. Pencet lagi atau Esc
-  // untuk menutup dan kembali ke lightbox.
-  const originalOverlayRef = useRef<HTMLDivElement>(null);
-  const enteredFullscreenRef = useRef(false);
+  // optimizer) memenuhi layar. Sengaja TIDAK memakai Fullscreen API:
+  // di laptop mode itu membuat overlay tampil hitam. Overlay fixed
+  // inset-0 saja sudah memenuhi layar di semua perangkat. Versi ringan
+  // ditampilkan duluan sebagai penahan supaya tidak pernah hitam kosong,
+  // lalu ditukar ke file asli begitu selesai dimuat. Bisa dizoom:
+  // cubit dua jari, roda mouse, atau klik/ketuk dua kali; saat zoom,
+  // seret untuk menggeser. Pencet sekali (tanpa zoom) atau Esc menutup.
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(
+    null,
+  );
+  const clickTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef(0);
+
+  function clampZoom(scale: number, x: number, y: number) {
+    const nextScale = Math.min(5, Math.max(1, scale));
+    if (nextScale === 1) return { scale: 1, x: 0, y: 0 };
+    const limitX = (window.innerWidth * (nextScale - 1)) / 2;
+    const limitY = (window.innerHeight * (nextScale - 1)) / 2;
+    return {
+      scale: nextScale,
+      x: Math.min(limitX, Math.max(-limitX, x)),
+      y: Math.min(limitY, Math.max(-limitY, y)),
+    };
+  }
 
   function openOriginalQuality() {
     if (memory.media_type === "video" || originalOpen) return;
     setOriginalOpen(true);
+    setOriginalReady(false);
+    setZoom({ scale: 1, x: 0, y: 0 });
+    if (!memory.display_url || memory.display_url === memory.image_url) {
+      setOriginalReady(true);
+      setOriginalLoading(false);
+      return;
+    }
     setOriginalLoading(true);
     const targetId = memory.id;
     const preloader = new window.Image();
     preloader.src = memory.image_url;
     preloader
       .decode()
+      .then(() => {
+        if (memoryIdRef.current === targetId) setOriginalReady(true);
+      })
       .catch(() => {
         if (memoryIdRef.current === targetId)
-          toast.error("Foto kualitas asli gagal dimuat.");
+          toast.error(
+            "Foto kualitas asli gagal dimuat, yang tampil versi ringannya.",
+          );
       })
       .finally(() => {
         if (memoryIdRef.current === targetId) setOriginalLoading(false);
@@ -593,36 +628,110 @@ function MemoryLightbox({
   }
 
   function closeOriginalQuality() {
+    if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
+    clickTimerRef.current = null;
+    pointersRef.current.clear();
+    pinchRef.current = null;
+    dragRef.current = null;
     setOriginalOpen(false);
     setOriginalLoading(false);
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
+    setOriginalReady(false);
+    setZoom({ scale: 1, x: 0, y: 0 });
+  }
+
+  function toggleZoom(clientX: number, clientY: number) {
+    setZoom((current) => {
+      if (current.scale > 1) return { scale: 1, x: 0, y: 0 };
+      const scale = 2.5;
+      const offsetX = clientX - window.innerWidth / 2;
+      const offsetY = clientY - window.innerHeight / 2;
+      return clampZoom(scale, -offsetX * (scale - 1), -offsetY * (scale - 1));
+    });
+  }
+
+  function onOverlayPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (pointersRef.current.size === 2) {
+      const [a, b] = [...pointersRef.current.values()];
+      pinchRef.current = {
+        distance: Math.hypot(a.x - b.x, a.y - b.y),
+        scale: zoom.scale,
+      };
+      dragRef.current = null;
+    } else {
+      dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
     }
   }
 
-  useEffect(() => {
-    if (!originalOpen) return;
-    const overlay = originalOverlayRef.current;
-    if (overlay?.requestFullscreen) {
-      overlay
-        .requestFullscreen()
-        .then(() => {
-          enteredFullscreenRef.current = true;
-        })
-        .catch(() => undefined);
-    }
-    function onFullscreenChange() {
-      // Keluar fullscreen lewat Esc/tombol browser ikut menutup overlay.
-      if (!document.fullscreenElement && enteredFullscreenRef.current) {
-        enteredFullscreenRef.current = false;
-        setOriginalOpen(false);
-        setOriginalLoading(false);
+  function onOverlayPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    const previous = pointersRef.current.get(event.pointerId)!;
+    pointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const [a, b] = [...pointersRef.current.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchRef.current.distance > 0) {
+        const scale =
+          pinchRef.current.scale * (distance / pinchRef.current.distance);
+        setZoom((current) => clampZoom(scale, current.x, current.y));
       }
+      return;
     }
-    document.addEventListener("fullscreenchange", onFullscreenChange);
-    return () =>
-      document.removeEventListener("fullscreenchange", onFullscreenChange);
-  }, [originalOpen]);
+    if (dragRef.current && zoom.scale > 1) {
+      const dx = event.clientX - previous.x;
+      const dy = event.clientY - previous.y;
+      if (Math.abs(event.clientX - dragRef.current.x) > 6 || Math.abs(event.clientY - dragRef.current.y) > 6)
+        dragRef.current.moved = true;
+      if (dragRef.current.moved)
+        setZoom((current) =>
+          clampZoom(current.scale, current.x + dx, current.y + dy),
+        );
+    }
+  }
+
+  function onOverlayPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    const wasPinching = pointersRef.current.size >= 2;
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (wasPinching) {
+      dragRef.current = null;
+      return;
+    }
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.moved) return;
+    // Ketuk/klik: dua kali cepat = zoom, sekali = tutup (ditunda
+    // sebentar menunggu kemungkinan ketukan kedua). Saat sedang zoom,
+    // ketuk sekali tidak menutup supaya tidak sengaja keluar.
+    const now = Date.now();
+    if (now - lastTapRef.current < 300) {
+      lastTapRef.current = 0;
+      if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = null;
+      toggleZoom(event.clientX, event.clientY);
+      return;
+    }
+    lastTapRef.current = now;
+    if (zoom.scale > 1) return;
+    clickTimerRef.current = window.setTimeout(() => {
+      clickTimerRef.current = null;
+      closeOriginalQuality();
+    }, 300);
+  }
+
+  function onOverlayWheel(event: React.WheelEvent<HTMLDivElement>) {
+    const factor = Math.exp(-event.deltaY * 0.0015);
+    setZoom((current) =>
+      clampZoom(current.scale * factor, current.x, current.y),
+    );
+  }
 
   async function downloadOriginal() {
     setDownloading(true);
@@ -1015,13 +1124,14 @@ function MemoryLightbox({
       </section>
       {originalOpen && memory.media_type !== "video" && (
         <div
-          aria-label={`${memory.title}, kualitas asli layar penuh. Pencet untuk menutup.`}
+          aria-label={`${memory.title}, kualitas asli layar penuh. Pencet untuk menutup, klik dua kali atau cubit untuk zoom.`}
           className="original-fullscreen"
-          onClick={(event) => {
-            event.stopPropagation();
-            closeOriginalQuality();
-          }}
-          ref={originalOverlayRef}
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={onOverlayPointerDown}
+          onPointerMove={onOverlayPointerMove}
+          onPointerUp={onOverlayPointerUp}
+          onPointerCancel={onOverlayPointerUp}
+          onWheel={onOverlayWheel}
           role="button"
           tabIndex={0}
           onKeyDown={(event) => {
@@ -1031,12 +1141,17 @@ function MemoryLightbox({
             }
           }}
         >
-          {/* File asli apa adanya dari R2, tanpa optimizer. */}
+          {/* Versi ringan tampil duluan, ditukar file asli apa adanya
+              dari R2 (tanpa optimizer) begitu selesai dimuat. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             alt={memory.title}
             className="original-fullscreen-img"
-            src={memory.image_url}
+            draggable={false}
+            src={originalReady ? memory.image_url : displayImageUrl(memory)}
+            style={{
+              transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
+            }}
           />
           {originalLoading && (
             <span className="detail-original-loading" role="status">
@@ -1045,7 +1160,9 @@ function MemoryLightbox({
             </span>
           )}
           <span className="original-fullscreen-hint">
-            Kualitas asli · pencet untuk menutup
+            {zoom.scale > 1
+              ? "Seret untuk menggeser · klik dua kali untuk kembali"
+              : "Kualitas asli · klik dua kali / cubit untuk zoom · pencet untuk menutup"}
           </span>
         </div>
       )}
