@@ -1347,9 +1347,6 @@ export function MemoryGallery() {
   const [adminCode, setAdminCode] = useState("");
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
-  // SEMENTARA: tombol migrasi foto lama ke R2, hapus setelah selesai.
-  const [migrationBusy, setMigrationBusy] = useState(false);
-  const [migrationStatus, setMigrationStatus] = useState("");
   const [deletingPhoto, setDeletingPhoto] = useState(false);
   const coverRef = useRef<HTMLElement | null>(null);
   const revealObserverRef = useRef<IntersectionObserver | null>(null);
@@ -1904,76 +1901,6 @@ export function MemoryGallery() {
     }
   }
 
-  // SEMENTARA: menyalin foto/video lama dari Supabase ke R2 per batch
-  // kecil lewat /api/admin/migrate-r2. File asli di Supabase tidak
-  // dihapus. Hapus fungsi + tombolnya setelah remaining mencapai 0.
-  async function runR2Migration() {
-    if (migrationBusy) return;
-    if (
-      !window.confirm(
-        "Salin foto & video lama ke R2?\n\nFile aslinya di Supabase TIDAK dihapus, ini hanya membuat salinan. Prosesnya jalan per 5 file, jadi biarkan halaman ini terbuka sampai selesai ya.",
-      )
-    )
-      return;
-    setMigrationBusy(true);
-    setMigrationStatus("Mulai menyalin kenangan lama ke R2...");
-    let totalMigrated = 0;
-    try {
-      for (;;) {
-        const response = await fetch("/api/admin/migrate-r2?limit=5", {
-          method: "POST",
-        });
-        const result: {
-          remaining?: number;
-          migrated?: string[];
-          errors?: { id: string; error: string }[];
-          error?: string;
-        } = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result.error || `Server menjawab ${response.status}.`);
-        }
-        const batchMigrated = result.migrated?.length ?? 0;
-        totalMigrated += batchMigrated;
-        const remaining = result.remaining ?? 0;
-        if (result.errors && result.errors.length > 0) {
-          setMigrationStatus(
-            `Berhenti: ${result.errors.length} file gagal (${result.errors[0].error}). Berhasil ${totalMigrated}, sisa ${remaining}. Coba tekan tombolnya lagi nanti.`,
-          );
-          toast.error("Migrasi berhenti, ada file yang gagal disalin.");
-          return;
-        }
-        if (remaining === 0) {
-          setMigrationStatus(
-            totalMigrated > 0
-              ? `Selesai! ${totalMigrated} kenangan lama sudah tersalin ke R2. File asli di Supabase tetap aman, tidak dihapus.`
-              : "Selesai! Semua kenangan sudah di R2, tidak ada yang perlu disalin.",
-          );
-          toast.success("Migrasi ke R2 selesai.");
-          return;
-        }
-        if (batchMigrated === 0) {
-          setMigrationStatus(
-            `Berhenti: tidak ada kemajuan, sisa ${remaining}. Berhasil ${totalMigrated}. Coba lagi nanti ya.`,
-          );
-          toast.error("Migrasi berhenti tanpa kemajuan.");
-          return;
-        }
-        setMigrationStatus(
-          `Sedang menyalin... berhasil ${totalMigrated}, sisa ${remaining}. Jangan tutup halaman ini dulu ya.`,
-        );
-      }
-    } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Migrasi gagal.";
-      setMigrationStatus(
-        `Gagal: ${message} (berhasil ${totalMigrated} sebelum berhenti)`,
-      );
-      toast.error(message);
-    } finally {
-      setMigrationBusy(false);
-    }
-  }
-
   function closeAdminDialog() {
     setShowAdminDialog(false);
     setAdminCode("");
@@ -2422,28 +2349,6 @@ export function MemoryGallery() {
           )}
         </div>
       </header>
-
-      {/* SEMENTARA: bilah migrasi foto lama ke R2, hanya mode admin.
-          Hapus setelah semua kenangan lama termigrasi. */}
-      {adminMode && (
-        <section aria-label="Migrasi foto lama" className="admin-migration-bar">
-          <button
-            className="admin-migration-button"
-            disabled={migrationBusy}
-            onClick={() => void runR2Migration()}
-            type="button"
-          >
-            {migrationBusy
-              ? "Sedang migrasi..."
-              : "Migrasi foto lama ke R2 (sementara)"}
-          </button>
-          {migrationStatus && (
-            <p aria-live="polite" className="admin-migration-status">
-              {migrationStatus}
-            </p>
-          )}
-        </section>
-      )}
 
       <section
         aria-label="Sampul buku kenangan"
