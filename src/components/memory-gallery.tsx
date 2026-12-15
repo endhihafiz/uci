@@ -2446,6 +2446,11 @@ export function MemoryGallery() {
 
   async function uploadPhotos(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Sementara unggahan hanya untuk admin.
+    if (!adminMode) {
+      toast.error("Unggahan sementara hanya untuk admin.");
+      return;
+    }
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       const missing = getMissingSupabaseVariables();
@@ -2470,7 +2475,7 @@ export function MemoryGallery() {
         let imageUrl = "";
         let displayUrl: string | null = null;
         try {
-          const signedResponse = await fetch("/api/upload-url", {
+          const signedResponse = await fetch("/api/admin/photos/upload-url", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2508,7 +2513,7 @@ export function MemoryGallery() {
           const variant = await createDisplayVariant(file);
           if (variant && variant.size > 0) {
             try {
-              const variantSigned = await fetch("/api/upload-url", {
+              const variantSigned = await fetch("/api/admin/photos/upload-url", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -2551,30 +2556,24 @@ export function MemoryGallery() {
           image_url: imageUrl,
           is_favorite: false,
         };
-        const uploader = adminMode ? uploaderChoice : MYSTERY_UPLOADER_LABEL;
-        // Kategori pilihan dicoba lebih dulu. Database mungkin masih
-        // menolak kategori selain nilai lama, dan kolom uploader mungkin
-        // belum ditambahkan; coba kombinasi dari yang paling lengkap
-        // sampai yang paling dasar agar unggahan tidak gagal karenanya.
-        // Label pilihan tersimpan begitu kebijakan database diperbarui.
-        const withDisplay = displayUrl
-          ? { ...baseFields, display_url: displayUrl }
-          : baseFields;
-        const insertAttempts = [
-          { ...withDisplay, category: chosenCategory, uploader },
-          { ...withDisplay, category: chosenCategory },
-          { ...baseFields, category: chosenCategory, uploader },
-          { ...baseFields, category: chosenCategory },
-          { ...baseFields, category: LEGACY_CATEGORY, uploader },
-          { ...baseFields, category: LEGACY_CATEGORY },
-        ];
-        let insertError: { message: string } | null = null;
-        for (const attempt of insertAttempts) {
-          ({ error: insertError } = await supabase
-            .from("memories")
-            .insert(attempt));
-          if (!insertError) break;
-        }
+        const uploader = uploaderChoice;
+        const insertResponse = await fetch("/api/admin/memories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            image_url: imageUrl,
+            display_url: displayUrl,
+            category: chosenCategory,
+            uploader,
+          }),
+        });
+        const insertResult: { error?: string } = await insertResponse
+          .json()
+          .catch(() => ({}));
+        const insertError = insertResponse.ok
+          ? null
+          : { message: insertResult.error ?? "gagal menyimpan foto" };
 
         if (insertError) {
           failures.push(
@@ -2680,6 +2679,7 @@ export function MemoryGallery() {
           </a>
         </nav>
         <div className="book-actions">
+          {adminMode && (
           <button
             aria-expanded={showPhotoUpload}
             aria-haspopup="dialog"
@@ -2692,6 +2692,7 @@ export function MemoryGallery() {
               Tambah <span className="add-memory-long">kenangan</span>
             </span>
           </button>
+          )}
           {adminMode ? (
             <button
               aria-label="Keluar dari mode admin"
@@ -2783,7 +2784,7 @@ export function MemoryGallery() {
 
       <div className="page-wrap">
 
-      {showPhotoUpload && (
+      {adminMode && showPhotoUpload && (
         <div
           className="upload-dialog-backdrop"
           onClick={() => setShowPhotoUpload(false)}
