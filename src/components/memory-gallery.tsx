@@ -2729,7 +2729,7 @@ export function MemoryGallery() {
         <div className="book-cover-inner">
           <div className="book-cover-copy">
             <h1 className="cover-title">
-              Buku kenangan <span className="cover-highlight">kita berdua</span>
+              HAPIS <span className="cover-highlight">TAMPAN</span>
             </h1>
             <p className="cover-subtitle">
               Semua foto dan video main bareng terkumpul di satu buku. Tinggal
