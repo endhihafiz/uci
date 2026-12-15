@@ -2,10 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { getR2Config } from "@/lib/r2-server";
 
-// Foto kualitas asli untuk tampilan layar penuh, diteruskan lewat domain
+// File asli (foto layar penuh dan video), diteruskan lewat domain
 // sendiri. Alasan: sebagian jaringan/browser (mis. jaringan kantor di
 // laptop) memblokir domain r2.dev langsung, sehingga <img> ke R2 gagal
-// dimuat dan overlay tampil hitam, padahal gambar lewat optimizer
+// dimuat sehingga overlay/video tampil hitam, padahal gambar lewat optimizer
 // same-origin tampil baik. Server mengambil file asli dari R2 (atau
 // Supabase Storage lama) apa adanya lalu meneruskannya inline.
 
@@ -49,9 +49,11 @@ export async function GET(request: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "Kenangan gagal ditemukan." }, { status: 500 });
   }
-  // URL hanya dari baris database (anti-SSRF) dan hanya untuk foto.
-  if (!memory || memory.media_type === "video" || !isAllowedFileUrl(memory.image_url)) {
-    return NextResponse.json({ error: "Foto kenangan tidak ditemukan." }, { status: 404 });
+  // URL hanya dari baris database (anti-SSRF). Foto dan video sama-sama
+  // diteruskan; Range diteruskan ke upstream agar video bisa diputar dan
+  // di-seek tanpa mengunduh seluruh file dulu.
+  if (!memory || !isAllowedFileUrl(memory.image_url)) {
+    return NextResponse.json({ error: "Kenangan tidak ditemukan." }, { status: 404 });
   }
 
   const range = request.headers.get("range");
