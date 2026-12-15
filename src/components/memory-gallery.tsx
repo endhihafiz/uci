@@ -298,7 +298,7 @@ function MemoryLightbox({
   onCommentCountChange: (memoryId: string, delta: number) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
-  const [showOriginal, setShowOriginal] = useState(false);
+  const [originalOpen, setOriginalOpen] = useState(false);
   const [originalLoading, setOriginalLoading] = useState(false);
   const [comments, setComments] = useState<MemoryComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
@@ -337,7 +337,7 @@ function MemoryLightbox({
   if (shownMemoryId !== memory.id) {
     setShownMemoryId(memory.id);
     setDownloading(false);
-    setShowOriginal(false);
+    setOriginalOpen(false);
     setOriginalLoading(false);
     setComments([]);
     setCommentsLoading(true);
@@ -565,24 +565,24 @@ function MemoryLightbox({
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  // Pencet foto untuk berganti ke kualitas asli (file original di R2,
-  // tanpa optimizer), pencet lagi untuk kembali ke versi ringan.
-  // File asli dimuat dulu di belakang layar supaya pergantiannya mulus.
-  function toggleOriginalQuality() {
-    if (memory.media_type === "video" || originalLoading) return;
-    if (showOriginal) {
-      setShowOriginal(false);
-      return;
-    }
+  // Pencet foto untuk membuka kualitas asli (file original di R2, tanpa
+  // optimizer) layar penuh. Overlay-nya menutupi seluruh layar; di
+  // browser yang mendukung, sekalian masuk mode fullscreen beneran.
+  // iOS Safari tidak mendukung fullscreen untuk elemen biasa, jadi di
+  // sana overlay fixed-nya saja yang bekerja. Pencet lagi atau Esc
+  // untuk menutup dan kembali ke lightbox.
+  const originalOverlayRef = useRef<HTMLDivElement>(null);
+  const enteredFullscreenRef = useRef(false);
+
+  function openOriginalQuality() {
+    if (memory.media_type === "video" || originalOpen) return;
+    setOriginalOpen(true);
     setOriginalLoading(true);
     const targetId = memory.id;
     const preloader = new window.Image();
     preloader.src = memory.image_url;
     preloader
       .decode()
-      .then(() => {
-        if (memoryIdRef.current === targetId) setShowOriginal(true);
-      })
       .catch(() => {
         if (memoryIdRef.current === targetId)
           toast.error("Foto kualitas asli gagal dimuat.");
@@ -591,6 +591,38 @@ function MemoryLightbox({
         if (memoryIdRef.current === targetId) setOriginalLoading(false);
       });
   }
+
+  function closeOriginalQuality() {
+    setOriginalOpen(false);
+    setOriginalLoading(false);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+  }
+
+  useEffect(() => {
+    if (!originalOpen) return;
+    const overlay = originalOverlayRef.current;
+    if (overlay?.requestFullscreen) {
+      overlay
+        .requestFullscreen()
+        .then(() => {
+          enteredFullscreenRef.current = true;
+        })
+        .catch(() => undefined);
+    }
+    function onFullscreenChange() {
+      // Keluar fullscreen lewat Esc/tombol browser ikut menutup overlay.
+      if (!document.fullscreenElement && enteredFullscreenRef.current) {
+        enteredFullscreenRef.current = false;
+        setOriginalOpen(false);
+        setOriginalLoading(false);
+      }
+    }
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, [originalOpen]);
 
   async function downloadOriginal() {
     setDownloading(true);
@@ -634,6 +666,10 @@ function MemoryLightbox({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (originalOpen) {
+        if (event.key === "Escape") closeOriginalQuality();
+        return;
+      }
       if (event.key === "Escape") onClose();
       if (event.key === "ArrowLeft") onMove(-1);
       if (event.key === "ArrowRight") onMove(1);
@@ -641,7 +677,7 @@ function MemoryLightbox({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, onMove]);
+  }, [onClose, onMove, originalOpen]);
 
   const liked = likeState?.liked ?? false;
 
@@ -674,19 +710,13 @@ function MemoryLightbox({
             aria-label={
               memory.media_type === "video"
                 ? undefined
-                : showOriginal
-                  ? "Pencet untuk kembali ke versi ringan"
-                  : "Pencet untuk melihat kualitas asli"
+                : "Pencet untuk melihat kualitas asli layar penuh"
             }
             className={`detail-media${
-              memory.media_type === "video"
-                ? ""
-                : showOriginal
-                  ? " is-photo is-original"
-                  : " is-photo"
+              memory.media_type === "video" ? "" : " is-photo"
             }`}
             onClick={
-              memory.media_type === "video" ? undefined : toggleOriginalQuality
+              memory.media_type === "video" ? undefined : openOriginalQuality
             }
             onKeyDown={
               memory.media_type === "video"
@@ -694,7 +724,7 @@ function MemoryLightbox({
                 : (event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      toggleOriginalQuality();
+                      openOriginalQuality();
                     }
                   }
             }
@@ -717,18 +747,8 @@ function MemoryLightbox({
                 preload
                 quality={90}
                 sizes="(max-width: 620px) calc(100vw - 68px), 524px"
-                src={showOriginal ? memory.image_url : displayImageUrl(memory)}
-                unoptimized={showOriginal}
+                src={displayImageUrl(memory)}
               />
-            )}
-            {originalLoading && (
-              <span className="detail-original-loading" role="status">
-                <span className="detail-original-spinner" />
-                Memuat kualitas asli...
-              </span>
-            )}
-            {showOriginal && !originalLoading && (
-              <span className="detail-original-badge">Kualitas asli</span>
             )}
             {memory.is_favorite && (
               <span className="detail-fav" title="Favorit">
@@ -803,7 +823,7 @@ function MemoryLightbox({
           {memory.media_type !== "video" && (
             <p className="detail-download-note">
               Yang tampil di sini versi ringannya (burik), kalo mau
-              kualitas HD nya pencet fotonya atau Unduh saja yaww
+              kualitas HD nya pencet fotonya biar layar penuh atau Unduh saja yaww
             </p>
           )}
           <nav aria-label="Navigasi kenangan" className="detail-nav">
@@ -993,6 +1013,42 @@ function MemoryLightbox({
           </section>
         </div>
       </section>
+      {originalOpen && memory.media_type !== "video" && (
+        <div
+          aria-label={`${memory.title}, kualitas asli layar penuh. Pencet untuk menutup.`}
+          className="original-fullscreen"
+          onClick={(event) => {
+            event.stopPropagation();
+            closeOriginalQuality();
+          }}
+          ref={originalOverlayRef}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              closeOriginalQuality();
+            }
+          }}
+        >
+          {/* File asli apa adanya dari R2, tanpa optimizer. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt={memory.title}
+            className="original-fullscreen-img"
+            src={memory.image_url}
+          />
+          {originalLoading && (
+            <span className="detail-original-loading" role="status">
+              <span className="detail-original-spinner" />
+              Memuat kualitas asli...
+            </span>
+          )}
+          <span className="original-fullscreen-hint">
+            Kualitas asli · pencet untuk menutup
+          </span>
+        </div>
+      )}
     </div>
   );
 }

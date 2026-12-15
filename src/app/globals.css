@@ -1556,20 +1556,44 @@ button:disabled {
   cursor: zoom-in;
 }
 
-.detail-media.is-photo.is-original {
-  cursor: zoom-out;
-}
-
 .detail-media.is-photo:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
 
-.detail-original-loading,
-.detail-original-badge {
+.original-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: #000;
+  cursor: zoom-out;
+}
+
+.original-fullscreen-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.original-fullscreen-hint {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 14px;
+  bottom: 14px;
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.78);
+  color: #fff8ec;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  pointer-events: none;
+}
+
+.detail-original-loading {
+  position: absolute;
+  right: 14px;
+  bottom: 52px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
