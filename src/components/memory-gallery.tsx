@@ -872,7 +872,7 @@ function MemoryLightbox({
                 controls
                 playsInline
                 preload="metadata"
-                src={memory.image_url}
+                src={`/api/original?id=${memory.id}`}
               />
             ) : (
               <Image
@@ -1467,7 +1467,7 @@ function CoverPolaroid({
               muted
               playsInline
               preload="metadata"
-              src={displayImageUrl(fallback)}
+              src={`/api/original?id=${fallback.id}`}
             />
           ) : (
             <Image
@@ -3047,7 +3047,7 @@ export function MemoryGallery() {
                             muted
                             playsInline
                             preload="none"
-                            src={memory.image_url}
+                            src={`/api/original?id=${memory.id}`}
                           />
                         ) : (
                           <Image
