@@ -2679,12 +2679,17 @@ export function MemoryGallery() {
           </a>
         </nav>
         <div className="book-actions">
-          {adminMode && (
           <button
-            aria-expanded={showPhotoUpload}
-            aria-haspopup="dialog"
+            aria-expanded={adminMode ? showPhotoUpload : undefined}
+            aria-haspopup={adminMode ? "dialog" : undefined}
             className="add-memory-button"
-            onClick={() => setShowPhotoUpload((open) => !open)}
+            onClick={() => {
+              if (!adminMode) {
+                toast("khusus hapis dan uciii😜");
+                return;
+              }
+              setShowPhotoUpload((open) => !open);
+            }}
             type="button"
           >
             <Plus aria-hidden="true" size={18} />
@@ -2692,7 +2697,6 @@ export function MemoryGallery() {
               Tambah <span className="add-memory-long">kenangan</span>
             </span>
           </button>
-          )}
           {adminMode ? (
             <button
               aria-label="Keluar dari mode admin"
