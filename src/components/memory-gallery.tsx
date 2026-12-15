@@ -725,6 +725,12 @@ function MemoryLightbox({
               </button>
             )}
           </div>
+          {memory.media_type !== "video" && (
+            <p className="detail-download-note">
+              Yang tampil di sini versi ringannya. Mau kualitas aslinya?
+              Unduh saja, file aslinya yang turun.
+            </p>
+          )}
           <nav aria-label="Navigasi kenangan" className="detail-nav">
             <button
               aria-label="Kenangan sebelumnya"
