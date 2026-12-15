@@ -71,11 +71,19 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const safeName =
+  // Potong nama dasarnya saja, ekstensi selalu utuh dari tipe konten,
+  // supaya nama objek tidak berakhir ".pn" dan sejenisnya.
+  const extension = PHOTO_TYPES[body.contentType];
+  const safeBase =
     typeof body.filename === "string"
-      ? body.filename.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80)
+      ? body.filename
+          .replace(/\.[a-z0-9]+$/i, "")
+          .replace(/[^a-zA-Z0-9._-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 80 - extension.length - 1)
+          .replace(/[. -]+$/g, "")
       : "";
-  const suffix = safeName || `foto.${PHOTO_TYPES[body.contentType]}`;
+  const suffix = `${safeBase || "foto"}.${extension}`;
   const path = `memories/${new Date().getUTCFullYear()}/${randomUUID()}-${suffix}`;
   const uploadUrl = createR2PresignedPutUrl(
     config,

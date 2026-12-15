@@ -55,15 +55,43 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "File gagal diambil dari penyimpanan." }, { status: 502 });
   }
 
-  const extension =
-    new URL(memory.image_url).pathname.match(/\.[a-z0-9]+$/i)?.[0] ?? ".jpg";
+  // Ekstensi dari URL tidak selalu utuh: nama objek lama bisa terpotong
+  // di batas panjang (mis. ".png" menjadi ".pn"). Jadi ekstensi URL hanya
+  // dipakai bila dikenal; selain itu pakai tipe konten file aslinya.
+  const KNOWN_EXTENSIONS = new Set([
+    ".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif",
+    ".mp4", ".mov", ".webm", ".m4v",
+  ]);
+  const EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/avif": ".avif",
+    "image/gif": ".gif",
+    "video/mp4": ".mp4",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm",
+    "video/x-m4v": ".m4v",
+  };
+  const urlExtension =
+    new URL(memory.image_url).pathname.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ??
+    "";
+  const contentType = (upstream.headers.get("content-type") ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  const extension = KNOWN_EXTENSIONS.has(urlExtension)
+    ? urlExtension
+    : (EXTENSION_BY_CONTENT_TYPE[contentType] ?? ".jpg");
   const filename =
     memory.title
       .normalize("NFKC")
       .replace(/[<>:\"/\\|?*\u0000-\u001f]/g, "-")
       .trim()
+      .replace(/\.(?:jpe?g|png|webp|avif|gif|mp4|mov|webm|m4v)$/i, "")
       .replace(/[. ]+$/g, "")
-      .slice(0, 100) || "uci-memory";
+      .slice(0, 100)
+      .replace(/[. ]+$/g, "") || "uci-memory";
 
   return new Response(upstream.body, {
     headers: {
