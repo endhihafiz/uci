@@ -1552,6 +1552,57 @@ button:disabled {
   object-fit: cover;
 }
 
+.detail-media.is-photo {
+  cursor: zoom-in;
+}
+
+.detail-media.is-photo.is-original {
+  cursor: zoom-out;
+}
+
+.detail-media.is-photo:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.detail-original-loading,
+.detail-original-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.78);
+  color: #fff8ec;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  pointer-events: none;
+}
+
+.detail-original-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 248, 236, 0.35);
+  border-top-color: #fff8ec;
+  border-radius: 50%;
+  animation: detail-original-spin 0.8s linear infinite;
+}
+
+@keyframes detail-original-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-original-spinner {
+    animation: none;
+  }
+}
+
 .detail-video {
   position: absolute;
   inset: 0;

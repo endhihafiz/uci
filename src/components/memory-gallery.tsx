@@ -298,6 +298,8 @@ function MemoryLightbox({
   onCommentCountChange: (memoryId: string, delta: number) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [originalLoading, setOriginalLoading] = useState(false);
   const [comments, setComments] = useState<MemoryComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState("");
@@ -323,6 +325,10 @@ function MemoryLightbox({
   }, [comments]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const memoryIdRef = useRef(memory.id);
+  useEffect(() => {
+    memoryIdRef.current = memory.id;
+  }, [memory.id]);
   const [shownMemoryId, setShownMemoryId] = useState(memory.id);
 
   // The lightbox stays mounted while navigating between photos (it is no
@@ -331,6 +337,8 @@ function MemoryLightbox({
   if (shownMemoryId !== memory.id) {
     setShownMemoryId(memory.id);
     setDownloading(false);
+    setShowOriginal(false);
+    setOriginalLoading(false);
     setComments([]);
     setCommentsLoading(true);
     setCommentsError("");
@@ -557,6 +565,33 @@ function MemoryLightbox({
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // Pencet foto untuk berganti ke kualitas asli (file original di R2,
+  // tanpa optimizer), pencet lagi untuk kembali ke versi ringan.
+  // File asli dimuat dulu di belakang layar supaya pergantiannya mulus.
+  function toggleOriginalQuality() {
+    if (memory.media_type === "video" || originalLoading) return;
+    if (showOriginal) {
+      setShowOriginal(false);
+      return;
+    }
+    setOriginalLoading(true);
+    const targetId = memory.id;
+    const preloader = new window.Image();
+    preloader.src = memory.image_url;
+    preloader
+      .decode()
+      .then(() => {
+        if (memoryIdRef.current === targetId) setShowOriginal(true);
+      })
+      .catch(() => {
+        if (memoryIdRef.current === targetId)
+          toast.error("Foto kualitas asli gagal dimuat.");
+      })
+      .finally(() => {
+        if (memoryIdRef.current === targetId) setOriginalLoading(false);
+      });
+  }
+
   async function downloadOriginal() {
     setDownloading(true);
     try {
@@ -635,7 +670,37 @@ function MemoryLightbox({
           </button>
         </div>
         <div className="detail-scroll" ref={scrollRef}>
-          <div className="detail-media">
+          <div
+            aria-label={
+              memory.media_type === "video"
+                ? undefined
+                : showOriginal
+                  ? "Pencet untuk kembali ke versi ringan"
+                  : "Pencet untuk melihat kualitas asli"
+            }
+            className={`detail-media${
+              memory.media_type === "video"
+                ? ""
+                : showOriginal
+                  ? " is-photo is-original"
+                  : " is-photo"
+            }`}
+            onClick={
+              memory.media_type === "video" ? undefined : toggleOriginalQuality
+            }
+            onKeyDown={
+              memory.media_type === "video"
+                ? undefined
+                : (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      toggleOriginalQuality();
+                    }
+                  }
+            }
+            role={memory.media_type === "video" ? undefined : "button"}
+            tabIndex={memory.media_type === "video" ? undefined : 0}
+          >
             {memory.media_type === "video" ? (
               <video
                 aria-label={memory.title}
@@ -652,8 +717,18 @@ function MemoryLightbox({
                 preload
                 quality={90}
                 sizes="(max-width: 620px) calc(100vw - 68px), 524px"
-                src={displayImageUrl(memory)}
+                src={showOriginal ? memory.image_url : displayImageUrl(memory)}
+                unoptimized={showOriginal}
               />
+            )}
+            {originalLoading && (
+              <span className="detail-original-loading" role="status">
+                <span className="detail-original-spinner" />
+                Memuat kualitas asli...
+              </span>
+            )}
+            {showOriginal && !originalLoading && (
+              <span className="detail-original-badge">Kualitas asli</span>
             )}
             {memory.is_favorite && (
               <span className="detail-fav" title="Favorit">
@@ -728,7 +803,7 @@ function MemoryLightbox({
           {memory.media_type !== "video" && (
             <p className="detail-download-note">
               Yang tampil di sini versi ringannya (burik), kalo mau
-              kualitas HD nya Unduh saja yaww
+              kualitas HD nya pencet fotonya atau Unduh saja yaww
             </p>
           )}
           <nav aria-label="Navigasi kenangan" className="detail-nav">
