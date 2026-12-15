@@ -605,9 +605,14 @@ function MemoryLightbox({
   // yang sama dengan yang tampil di lightbox (atau WebP ringan bila
   // ada). Overlay menampilkan ini duluan seketika, jadi tidak pernah
   // hitam kosong sambil menunggu file asli yang besar.
-  const placeholderSrc = memory.display_url
-    ? memory.display_url
-    : `/_next/image?url=${encodeURIComponent(memory.image_url)}&w=1080&q=75`;
+  // Penahan dan file asli dua-duanya lewat domain sendiri: domain
+  // r2.dev langsung bisa terblokir jaringan kantor/browser sehingga
+  // overlay hitam. Penahan lewat optimizer, file asli lewat
+  // /api/original yang meneruskan dari R2 di sisi server.
+  const placeholderSrc = `/_next/image?url=${encodeURIComponent(
+    memory.display_url || memory.image_url,
+  )}&w=1080&q=75`;
+  const originalSrc = `/api/original?id=${memory.id}`;
   const [overlayImgLoaded, setOverlayImgLoaded] = useState(false);
 
   function openOriginalQuality() {
@@ -643,8 +648,8 @@ function MemoryLightbox({
       setOriginalReady(true);
       setOriginalLoading(false);
     };
-    preloader.src = memory.image_url;
-  }, [originalOpen, memory.id, memory.image_url, memory.display_url]);
+    preloader.src = originalSrc;
+  }, [originalOpen, memory.id, originalSrc]);
 
   function closeOriginalQuality() {
     if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
@@ -1180,7 +1185,7 @@ function MemoryLightbox({
                 );
               }
             }}
-            src={originalReady ? memory.image_url : placeholderSrc}
+            src={originalReady ? originalSrc : placeholderSrc}
             style={{
               transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,
             }}
