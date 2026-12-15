@@ -956,8 +956,7 @@ function MemoryLightbox({
           </div>
           {memory.media_type !== "video" && (
             <p className="detail-download-note">
-              Yang tampil di sini versi ringannya (burik), kalo mau
-              kualitas HD nya pencet untuk layar penuh yaww
+              pencet gambar untuk layar penuh yaww
             </p>
           )}
           <nav aria-label="Navigasi kenangan" className="detail-nav">
