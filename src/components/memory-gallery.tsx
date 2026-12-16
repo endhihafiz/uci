@@ -84,42 +84,67 @@ function displayImageUrl(memory: Memory): string {
 // ringan untuk thumbnail/poster. Kegagalan apa pun berarti tanpa poster.
 async function captureVideoPoster(source: Blob | string): Promise<Blob | null> {
   const url = typeof source === "string" ? source : URL.createObjectURL(source);
+  const video = document.createElement("video");
   try {
-    const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
+    if (typeof source === "string") video.crossOrigin = "anonymous";
     video.src = url;
     await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("timeout")), 20000);
-      video.onloadedmetadata = () => { window.clearTimeout(timer); resolve(); };
+      const timer = window.setTimeout(() => reject(new Error("timeout")), 25000);
+      const done = () => { window.clearTimeout(timer); resolve(); };
+      video.onloadeddata = done;
+      video.oncanplay = done;
       video.onerror = () => { window.clearTimeout(timer); reject(new Error("gagal")); };
     });
-    const target = Number.isFinite(video.duration) && video.duration > 0
-      ? Math.min(1, video.duration / 2) : 0;
-    if (target > 0) {
-      await new Promise<void>((resolve) => {
-        const timer = window.setTimeout(resolve, 10000);
-        video.onseeked = () => { window.clearTimeout(timer); resolve(); };
-        video.currentTime = target;
-      });
-    }
     if (!video.videoWidth || !video.videoHeight) return null;
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    const candidates = [Math.min(1, duration / 2), 0.1, Math.min(2.5, duration / 3), 0]
+      .filter((t, i, arr) => t >= 0 && arr.indexOf(t) === i);
     const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    const context = canvas.getContext("2d");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return null;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    video.removeAttribute("src");
-    video.load();
-    return await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.8),
-    );
+    for (const target of candidates) {
+      if (Math.abs(video.currentTime - target) > 0.05) {
+        const seeked = await new Promise<boolean>((resolve) => {
+          const timer = window.setTimeout(() => resolve(false), 12000);
+          video.onseeked = () => { window.clearTimeout(timer); resolve(true); };
+          try { video.currentTime = target; } catch { window.clearTimeout(timer); resolve(false); }
+        });
+        if (!seeked && target !== 0) continue;
+      }
+      // Beri browser satu frame untuk benar-benar menggambar hasil seek.
+      await new Promise((r) => window.setTimeout(r, 120));
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // Tolak frame kosong/hitam seragam (seek belum menggambar) dan
+      // coba waktu lain; jangan pernah menyimpan thumbnail blank.
+      try {
+        const sample = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let min = 255, max = 0, sum = 0, n = 0;
+        for (let i = 0; i < sample.length; i += 4 * 997) {
+          const v = (sample[i] + sample[i + 1] + sample[i + 2]) / 3;
+          if (v < min) min = v;
+          if (v > max) max = v;
+          sum += v; n += 1;
+        }
+        if (n && max - min < 8 && (sum / n < 12 || sum / n > 243)) continue;
+      } catch { /* canvas tainted: tetap coba ekspor di bawah */ }
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/webp", 0.8),
+      );
+      if (blob && blob.size > 1500) return blob;
+    }
+    return null;
   } catch {
     return null;
   } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
     if (typeof source !== "string") URL.revokeObjectURL(url);
   }
 }
@@ -318,32 +343,54 @@ function DetailVideo({ memory }: { memory: Memory }) {
 // kartu mendekati layar, satu per satu lewat antrean, lalu disimpan di
 // memori + localStorage supaya kunjungan berikutnya langsung tampil.
 const videoThumbCache = new Map<string, string>();
-let videoThumbQueue: Promise<unknown> = Promise.resolve();
+let videoThumbActive = 0;
+const videoThumbWaiters: Array<() => void> = [];
+
+async function captureThumbnailFor(memoryId: string): Promise<Blob | null> {
+  // Varian putar ringan jauh lebih kecil daripada file asli belasan MB,
+  // jadi frame-nya cepat didapat; file asli hanya cadangan.
+  return (
+    (await captureVideoPoster(`/api/original?id=${memoryId}&variant=playback`)) ||
+    (await captureVideoPoster(`/api/original?id=${memoryId}`))
+  );
+}
 
 function queueVideoThumbnail(memoryId: string): Promise<string | null> {
   const cached = videoThumbCache.get(memoryId);
   if (cached) return Promise.resolve(cached);
   try {
     const stored = window.localStorage.getItem(`uci-video-thumb-${memoryId}`);
-    if (stored) { videoThumbCache.set(memoryId, stored); return Promise.resolve(stored); }
-  } catch { /* abaikan */ }
-  const job = videoThumbQueue.then(async () => {
-    const blob = await captureVideoPoster(`/api/original?id=${memoryId}`);
-    if (!blob) return null;
-    const dataUrl = await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-    if (dataUrl) {
-      videoThumbCache.set(memoryId, dataUrl);
-      try { window.localStorage.setItem(`uci-video-thumb-${memoryId}`, dataUrl); } catch { /* penuh, abaikan */ }
+    if (stored && stored.startsWith("data:image/") && stored.length > 2000) {
+      videoThumbCache.set(memoryId, stored);
+      return Promise.resolve(stored);
     }
-    return dataUrl;
-  });
-  videoThumbQueue = job.catch(() => null);
-  return job;
+    if (stored) window.localStorage.removeItem(`uci-video-thumb-${memoryId}`);
+  } catch { /* abaikan */ }
+  return (async () => {
+    if (videoThumbActive >= 2) {
+      await new Promise<void>((resolve) => videoThumbWaiters.push(resolve));
+    }
+    videoThumbActive += 1;
+    try {
+      const blob = await captureThumbnailFor(memoryId);
+      if (!blob) return null; // kegagalan tidak di-cache, bisa dicoba lagi
+      const dataUrl = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(blob);
+      });
+      if (dataUrl && dataUrl.length > 2000) {
+        videoThumbCache.set(memoryId, dataUrl);
+        try { window.localStorage.setItem(`uci-video-thumb-${memoryId}`, dataUrl); } catch { /* penuh, abaikan */ }
+        return dataUrl;
+      }
+      return null;
+    } finally {
+      videoThumbActive -= 1;
+      videoThumbWaiters.shift()?.();
+    }
+  })();
 }
 
 function VideoThumbnail({ memory }: { memory: Memory }) {
@@ -2257,6 +2304,62 @@ export function MemoryGallery() {
   useEffect(() => {
     void Promise.resolve().then(() => loadMemories());
   }, [loadMemories]);
+
+  // Poster permanen untuk video lama: saat mode admin aktif, video yang
+  // belum punya display_url dibuatkan poster WebP dari varian ringannya,
+  // diunggah ke R2, lalu disimpan ke database. Sekali jadi, semua
+  // pengunjung langsung melihat thumbnail tanpa menangkap frame sendiri.
+  const posterAttemptedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!adminMode || loading) return;
+    const missing = memories.filter(
+      (m) => m.media_type === "video" && !m.display_url && !posterAttemptedRef.current.has(m.id),
+    );
+    if (!missing.length) return;
+    missing.forEach((m) => posterAttemptedRef.current.add(m.id));
+    let cancelled = false;
+    void (async () => {
+      let made = 0;
+      for (const memory of missing) {
+        if (cancelled) return;
+        try {
+          const poster = await captureThumbnailFor(memory.id);
+          if (!poster || poster.type !== "image/webp") continue;
+          const originalPath = new URL(memory.image_url).pathname.replace(/^\//, "");
+          const signed = await fetch("/api/admin/videos/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contentType: "image/webp", size: poster.size, posterForPath: originalPath }),
+          });
+          const signedResult: { path?: string; uploadUrl?: string } = await signed.json();
+          if (!signed.ok || !signedResult.path || !signedResult.uploadUrl) continue;
+          const upload = await fetch(signedResult.uploadUrl, {
+            method: "PUT",
+            headers: { "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": "image/webp" },
+            body: poster,
+          });
+          if (!upload.ok) continue;
+          const saved = await fetch("/api/admin/videos/poster", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ memoryId: memory.id, posterPath: signedResult.path }),
+          });
+          const savedResult: { displayUrl?: string } = await saved.json();
+          if (saved.ok && savedResult.displayUrl) {
+            made += 1;
+            const displayUrl = savedResult.displayUrl;
+            setMemories((current) =>
+              current.map((m) => (m.id === memory.id ? { ...m, display_url: displayUrl } : m)),
+            );
+          }
+        } catch { /* satu video gagal tidak menghentikan yang lain */ }
+      }
+      if (!cancelled && made > 0) {
+        toast.success(`Thumbnail ${made} video selesai dibuat.`);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [adminMode, loading, memories]);
 
   // --- Store like bersama (kartu + lightbox) dengan optimistic update ---
   // Tampilan (state) selalu mencerminkan niat terakhir pengguna seketika
