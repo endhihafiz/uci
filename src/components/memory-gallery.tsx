@@ -80,6 +80,25 @@ function displayImageUrl(memory: Memory): string {
   return memory.display_url || memory.image_url;
 }
 
+// Media diambil langsung dari R2 (lebih cepat, tanpa perantara Vercel).
+// Bila jaringan/browser pengunjung memblokir r2.dev, pemutar dan
+// penampil layar penuh mundur otomatis ke /api/original (proxy domain
+// sendiri) lewat onError, jadi tidak ada yang blank.
+function directPlaybackVariantUrls(memory: Memory): string[] {
+  try {
+    const url = new URL(memory.image_url);
+    const match = url.pathname.match(
+      /^\/memory-videos\/(\d{4})\/([0-9a-f-]{36})\.[a-z0-9]+$/i,
+    );
+    if (!match) return [];
+    return ["mp4", "webm"].map(
+      (ext) => `${url.origin}/memory-videos/${match[1]}/playback/${match[2]}.${ext}`,
+    );
+  } catch {
+    return [];
+  }
+}
+
 // Tangkap satu frame video (sekitar detik pertama) menjadi gambar WebP
 // ringan untuk thumbnail/poster. Kegagalan apa pun berarti tanpa poster.
 async function captureVideoPoster(source: Blob | string): Promise<Blob | null> {
@@ -293,43 +312,41 @@ async function uploadPlaybackVariant(
   }
 }
 
-// Sumber putar detail: varian ringan bila ada dan formatnya didukung
-// browser ini, selain itu file asli. Hasil pemeriksaan di-cache per id.
+// Sumber putar detail: langsung dari R2, varian ringan dulu lalu file
+// asli. Bila r2.dev terblokir di jaringan pengunjung, onError mundur
+// berurutan ke proxy /api/original (varian ringan, lalu asli).
 const playbackSrcCache = new Map<string, string>();
 function DetailVideo({ memory }: { memory: Memory }) {
-  const original = `/api/original?id=${memory.id}`;
-  const [src, setSrc] = useState(
-    () => playbackSrcCache.get(memory.id) || original,
-  );
-  useEffect(() => {
-    if (playbackSrcCache.has(memory.id)) return;
-    let active = true;
-    void (async () => {
-      let chosen = original;
-      try {
-        const variant = `${original}&variant=playback`;
-        const probe = await fetch(variant, { method: "HEAD" });
-        if (probe.ok) {
-          const type = probe.headers.get("content-type") || "";
-          const tester = document.createElement("video");
-          if (!type || tester.canPlayType(type) !== "") chosen = variant;
-        }
-      } catch { /* tetap file asli */ }
-      playbackSrcCache.set(memory.id, chosen);
-      if (active && chosen !== original) setSrc(chosen);
-    })();
-    return () => { active = false; };
-  }, [memory.id, original]);
+  const proxyOriginal = `/api/original?id=${memory.id}`;
+  const chain = useMemo(() => {
+    const tester =
+      typeof document !== "undefined" ? document.createElement("video") : null;
+    const variants = directPlaybackVariantUrls(memory).filter((url) => {
+      if (!tester) return url.endsWith(".mp4");
+      const type = url.endsWith(".webm") ? "video/webm" : "video/mp4";
+      return tester.canPlayType(type) !== "";
+    });
+    return [
+      ...variants,
+      memory.image_url,
+      `${proxyOriginal}&variant=playback`,
+      proxyOriginal,
+    ].filter((url, i, arr) => url && arr.indexOf(url) === i);
+  }, [memory, proxyOriginal]);
+  const [index, setIndex] = useState(() => {
+    const cached = playbackSrcCache.get(memory.id);
+    const at = cached ? chain.indexOf(cached) : -1;
+    return at >= 0 ? at : 0;
+  });
+  const src = chain[Math.min(index, chain.length - 1)];
   return (
     <video
       aria-label={memory.title}
       className="detail-video"
       controls
+      onCanPlay={() => playbackSrcCache.set(memory.id, src)}
       onError={() => {
-        if (src !== original) {
-          playbackSrcCache.set(memory.id, original);
-          setSrc(original);
-        }
+        if (index < chain.length - 1) setIndex(index + 1);
       }}
       playsInline
       poster={memory.display_url || undefined}
@@ -346,16 +363,25 @@ const videoThumbCache = new Map<string, string>();
 let videoThumbActive = 0;
 const videoThumbWaiters: Array<() => void> = [];
 
-async function captureThumbnailFor(memoryId: string): Promise<Blob | null> {
-  // Varian putar ringan jauh lebih kecil daripada file asli belasan MB,
-  // jadi frame-nya cepat didapat; file asli hanya cadangan.
-  return (
-    (await captureVideoPoster(`/api/original?id=${memoryId}&variant=playback`)) ||
-    (await captureVideoPoster(`/api/original?id=${memoryId}`))
-  );
+async function captureThumbnailFor(memory: Memory): Promise<Blob | null> {
+  // Langsung dari R2 dulu (varian ringan, lalu asli); proxy domain
+  // sendiri hanya cadangan bila r2.dev terblokir. Canvas butuh CORS:
+  // bila R2 menolak, penangkapan langsung gagal dan proxy mengambil alih.
+  const sources = [
+    ...directPlaybackVariantUrls(memory),
+    memory.image_url,
+    `/api/original?id=${memory.id}&variant=playback`,
+    `/api/original?id=${memory.id}`,
+  ];
+  for (const source of sources) {
+    const poster = await captureVideoPoster(source);
+    if (poster) return poster;
+  }
+  return null;
 }
 
-function queueVideoThumbnail(memoryId: string): Promise<string | null> {
+function queueVideoThumbnail(memory: Memory): Promise<string | null> {
+  const memoryId = memory.id;
   const cached = videoThumbCache.get(memoryId);
   if (cached) return Promise.resolve(cached);
   try {
@@ -372,7 +398,7 @@ function queueVideoThumbnail(memoryId: string): Promise<string | null> {
     }
     videoThumbActive += 1;
     try {
-      const blob = await captureThumbnailFor(memoryId);
+      const blob = await captureThumbnailFor(memory);
       if (!blob) return null; // kegagalan tidak di-cache, bisa dicoba lagi
       const dataUrl = await new Promise<string | null>((resolve) => {
         const reader = new FileReader();
@@ -408,7 +434,7 @@ function VideoThumbnail({ memory }: { memory: Memory }) {
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        void queueVideoThumbnail(memory.id).then((result) => {
+        void queueVideoThumbnail(memory).then((result) => {
           if (!cancelled && result) setThumb(result);
         });
       },
@@ -1058,14 +1084,14 @@ function MemoryLightbox({
   // yang sama dengan yang tampil di lightbox (atau WebP ringan bila
   // ada). Overlay menampilkan ini duluan seketika, jadi tidak pernah
   // hitam kosong sambil menunggu file asli yang besar.
-  // Penahan dan file asli dua-duanya lewat domain sendiri: domain
-  // r2.dev langsung bisa terblokir jaringan kantor/browser sehingga
-  // overlay hitam. Penahan lewat optimizer, file asli lewat
-  // /api/original yang meneruskan dari R2 di sisi server.
+  // File asli diambil langsung dari R2 (lebih cepat). Bila r2.dev
+  // terblokir di jaringan pengunjung, onError/preload gagal mundur
+  // ke proxy /api/original di domain sendiri. Penahan lewat optimizer.
   const placeholderSrc = `/_next/image?url=${encodeURIComponent(
     memory.display_url || memory.image_url,
   )}&w=1080&q=75`;
-  const originalSrc = `/api/original?id=${memory.id}`;
+  const [originalSrc, setOriginalSrc] = useState(memory.image_url);
+  useEffect(() => { setOriginalSrc(memory.image_url); }, [memory.id, memory.image_url]);
   const [overlayImgLoaded, setOverlayImgLoaded] = useState(false);
 
   function openOriginalQuality() {
@@ -1098,6 +1124,11 @@ function MemoryLightbox({
     };
     preloader.onerror = () => {
       if (memoryIdRef.current !== targetId) return;
+      const proxy = `/api/original?id=${targetId}`;
+      if (originalSrc !== proxy) {
+        setOriginalSrc(proxy);
+        return;
+      }
       setOriginalReady(true);
       setOriginalLoading(false);
     };
@@ -1622,6 +1653,11 @@ function MemoryLightbox({
             draggable={false}
             onLoad={() => setOverlayImgLoaded(true)}
             onError={() => {
+              const proxy = `/api/original?id=${memory.id}`;
+              if (originalReady && originalSrc !== proxy) {
+                setOriginalSrc(proxy);
+                return;
+              }
               setOverlayImgLoaded(true);
               if (originalReady) {
                 setOriginalReady(false);
@@ -2325,7 +2361,7 @@ export function MemoryGallery() {
     const failed: string[] = [];
     for (const [index, memory] of targets.entries()) {
       try {
-        const poster = await captureThumbnailFor(memory.id);
+        const poster = await captureThumbnailFor(memory);
         if (!poster || poster.type !== "image/webp") throw new Error("frame gagal ditangkap");
         const originalPath = new URL(memory.image_url).pathname.replace(/^\//, "");
         const signed = await fetch("/api/admin/videos/upload-url", {
