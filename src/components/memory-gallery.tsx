@@ -595,25 +595,36 @@ function ScrambleCoverTitle() {
       }}
     >
       <span aria-hidden="true">
-        {COVER_TITLE_SEGMENTS.map((segment) => {
-          const segmentChars = segment.text.split("").map((char, i) => {
-            const shown = display[offset + i] ?? char;
+        {COVER_TITLE_SEGMENTS.flatMap((segment) =>
+          // Bungkus tiap kata utuh (nowrap) supaya kata tidak terpotong
+          // baris di tengah; spasi antar kata tetap titik pindah baris.
+          segment.text.split(/(\s+)/).filter(Boolean).map((word) => {
+            const wordOffset = offset;
+            offset += word.length;
+            if (/^\s+$/.test(word)) return word;
+            const wordChars = word.split("").map((char, i) => {
+              const shown = display[wordOffset + i] ?? char;
+              return (
+                <span className="scramble-char" key={wordOffset + i}>
+                  <span className="scramble-ghost">{char}</span>
+                  <span className="scramble-face">{shown}</span>
+                </span>
+              );
+            });
             return (
-              <span className="scramble-char" key={offset + i}>
-                <span className="scramble-ghost">{char}</span>
-                <span className="scramble-face">{shown}</span>
+              <span
+                className={
+                  segment.highlight
+                    ? "scramble-word cover-highlight"
+                    : "scramble-word"
+                }
+                key={wordOffset}
+              >
+                {wordChars}
               </span>
             );
-          });
-          offset += segment.text.length;
-          return segment.highlight ? (
-            <span className="cover-highlight" key={segment.text}>
-              {segmentChars}
-            </span>
-          ) : (
-            <span key={segment.text}>{segmentChars}</span>
-          );
-        })}
+          }),
+        )}
       </span>
     </h1>
   );
@@ -2014,8 +2025,6 @@ export function MemoryGallery() {
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadStatus, setVideoUploadStatus] = useState("");
-  const [migratingPlayback, setMigratingPlayback] = useState(false);
-  const [playbackMigrationStatus, setPlaybackMigrationStatus] = useState("");
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(true);
   const [missingVariables, setMissingVariables] = useState<string[]>([]);
@@ -2884,67 +2893,6 @@ export function MemoryGallery() {
     }
   }
 
-  // Migrasi sementara: buatkan varian putar ringan untuk video lama,
-  // satu per satu di browser admin ini. Video yang sudah punya varian
-  // atau ukurannya kecil dilewati. Tab harus tetap terbuka selama proses.
-  async function migratePlaybackVariants() {
-    if (!adminMode || migratingPlayback) return;
-    const videos = memories.filter((memory) => memory.media_type === "video");
-    if (!videos.length) {
-      toast("Tidak ada video di galeri.");
-      return;
-    }
-    setMigratingPlayback(true);
-    let done = 0;
-    let skipped = 0;
-    let failed = 0;
-    try {
-      for (let index = 0; index < videos.length; index += 1) {
-        const memory = videos[index];
-        const label = `Video ${index + 1}/${videos.length}: ${memory.title}`;
-        try {
-          const probe = await fetch(
-            `/api/original?id=${memory.id}&variant=playback`,
-            { method: "HEAD" },
-          );
-          if (probe.ok) { skipped += 1; continue; }
-          setPlaybackMigrationStatus(`${label} — mengunduh asli...`);
-          const originalResponse = await fetch(`/api/original?id=${memory.id}`);
-          if (!originalResponse.ok) throw new Error("unduh gagal");
-          const original = await originalResponse.blob();
-          if (original.size <= 3 * 1024 * 1024) { skipped += 1; continue; }
-          const variant = await createPlaybackVariant(original, (ratio) => {
-            setPlaybackMigrationStatus(
-              `${label} — membuat versi ringan ${Math.round(ratio * 100)}%`,
-            );
-          });
-          if (!variant || variant.size >= original.size * 0.85) {
-            skipped += 1;
-            continue;
-          }
-          const originalPath = decodeURIComponent(
-            new URL(memory.image_url).pathname.slice(1),
-          );
-          setPlaybackMigrationStatus(`${label} — mengunggah versi ringan...`);
-          const uploaded = await uploadPlaybackVariant(originalPath, variant);
-          if (!uploaded) throw new Error("unggah varian gagal");
-          playbackSrcCache.delete(memory.id);
-          done += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-      setPlaybackMigrationStatus(
-        `Selesai: ${done} dibuat, ${skipped} dilewati, ${failed} gagal.`,
-      );
-      toast.success(
-        `Versi putar ringan: ${done} dibuat, ${skipped} dilewati, ${failed} gagal.`,
-      );
-    } finally {
-      setMigratingPlayback(false);
-    }
-  }
-
   async function uploadPhotos(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Sementara unggahan hanya untuk admin.
@@ -3473,34 +3421,6 @@ export function MemoryGallery() {
                     : "Simpan video"}
                 </button>
               </form>
-            )}
-            {adminMode && (
-              <div className="upload-form video-upload-form">
-                <div className="video-upload-head">
-                  <span className="eyebrow">Khusus admin · sementara</span>
-                  <h3>Versi putar ringan video lama</h3>
-                </div>
-                <p className="upload-privacy">
-                  Membuat versi ringan (maks 720p) untuk video lama supaya
-                  cepat diputar. File asli tetap untuk unduhan. Prosesnya
-                  berjalan di browser ini sepanjang durasi tiap video, jadi
-                  biarkan tab ini terbuka sampai selesai. Yang sudah punya
-                  versi ringan dilewati otomatis.
-                </p>
-                {playbackMigrationStatus && (
-                  <p className="upload-privacy">{playbackMigrationStatus}</p>
-                )}
-                <button
-                  className="secondary-button"
-                  disabled={migratingPlayback}
-                  onClick={() => void migratePlaybackVariants()}
-                  type="button"
-                >
-                  {migratingPlayback
-                    ? "Sedang memproses..."
-                    : "Buat versi ringan video lama"}
-                </button>
-              </div>
             )}
           </section>
         </div>
