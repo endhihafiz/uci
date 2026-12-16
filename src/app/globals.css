@@ -2599,3 +2599,42 @@ button:disabled {
 .poster-job-failed{color:#a33b2e;font-size:13px}
 .poster-job-retry{align-self:flex-start;padding:7px 14px;border:0;border-radius:999px;background:#c94f6d;color:#fff;font-weight:700;cursor:pointer}
 .poster-job-retry:hover{background:#b03e5a}
+
+.video-quality {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.72);
+  backdrop-filter: blur(4px);
+}
+.video-quality-label {
+  color: #f1e4cb;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 2px 0 4px;
+}
+.video-quality-pill {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff8ec;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.video-quality-pill:hover:not(:disabled) { background: rgba(255, 248, 236, 0.18); }
+.video-quality-pill:active:not(:disabled) { transform: scale(0.96); }
+.video-quality-pill.is-active { background: var(--gold, #d9a441); color: #241811; }
+.video-quality-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .video-quality-pill { transition: none; }
+}
