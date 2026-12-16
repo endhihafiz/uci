@@ -2307,59 +2307,78 @@ export function MemoryGallery() {
 
   // Poster permanen untuk video lama: saat mode admin aktif, video yang
   // belum punya display_url dibuatkan poster WebP dari varian ringannya,
-  // diunggah ke R2, lalu disimpan ke database. Sekali jadi, semua
-  // pengunjung langsung melihat thumbnail tanpa menangkap frame sendiri.
+  // diunggah ke R2, lalu disimpan ke database. Progresnya ditampilkan di
+  // panel kecil khusus admin (bukan hanya toast) supaya kegagalan tidak
+  // senyap dan bisa dicoba lagi dengan tombol.
   const posterAttemptedRef = useRef<Set<string>>(new Set());
+  const posterRunningRef = useRef(false);
+  const [posterJob, setPosterJob] = useState<{
+    total: number; done: number; made: number; failed: string[]; running: boolean;
+  } | null>(null);
+
+  const runPosterJob = useCallback(async (targets: Memory[]) => {
+    if (posterRunningRef.current || !targets.length) return;
+    posterRunningRef.current = true;
+    targets.forEach((m) => posterAttemptedRef.current.add(m.id));
+    setPosterJob({ total: targets.length, done: 0, made: 0, failed: [], running: true });
+    let made = 0;
+    const failed: string[] = [];
+    for (const [index, memory] of targets.entries()) {
+      try {
+        const poster = await captureThumbnailFor(memory.id);
+        if (!poster || poster.type !== "image/webp") throw new Error("frame gagal ditangkap");
+        const originalPath = new URL(memory.image_url).pathname.replace(/^\//, "");
+        const signed = await fetch("/api/admin/videos/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentType: "image/webp", size: poster.size, posterForPath: originalPath }),
+        });
+        const signedResult: { path?: string; uploadUrl?: string; error?: string } = await signed.json();
+        if (!signed.ok || !signedResult.path || !signedResult.uploadUrl) {
+          throw new Error(signedResult.error || "izin unggah poster ditolak");
+        }
+        const upload = await fetch(signedResult.uploadUrl, {
+          method: "PUT",
+          headers: { "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": "image/webp" },
+          body: poster,
+        });
+        if (!upload.ok) throw new Error(`unggah poster gagal (${upload.status})`);
+        const saved = await fetch("/api/admin/videos/poster", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ memoryId: memory.id, posterPath: signedResult.path }),
+        });
+        const savedResult: { displayUrl?: string; error?: string } = await saved.json();
+        if (!saved.ok || !savedResult.displayUrl) {
+          throw new Error(savedResult.error || "poster gagal disimpan");
+        }
+        made += 1;
+        const displayUrl = savedResult.displayUrl;
+        setMemories((current) =>
+          current.map((m) => (m.id === memory.id ? { ...m, display_url: displayUrl } : m)),
+        );
+      } catch (error) {
+        failed.push(`${memory.title} (${error instanceof Error ? error.message : "gagal"})`);
+      }
+      setPosterJob({ total: targets.length, done: index + 1, made, failed: [...failed], running: true });
+    }
+    posterRunningRef.current = false;
+    setPosterJob({ total: targets.length, done: targets.length, made, failed, running: false });
+    if (made > 0) toast.success(`Thumbnail ${made} video selesai dibuat.`);
+    if (failed.length) toast.error(`Thumbnail ${failed.length} video gagal, lihat panel di kiri bawah.`);
+  }, []);
+
   useEffect(() => {
-    if (!adminMode || loading) return;
+    if (!adminMode || loading || posterRunningRef.current) return;
     const missing = memories.filter(
       (m) => m.media_type === "video" && !m.display_url && !posterAttemptedRef.current.has(m.id),
     );
-    if (!missing.length) return;
-    missing.forEach((m) => posterAttemptedRef.current.add(m.id));
-    let cancelled = false;
-    void (async () => {
-      let made = 0;
-      for (const memory of missing) {
-        if (cancelled) return;
-        try {
-          const poster = await captureThumbnailFor(memory.id);
-          if (!poster || poster.type !== "image/webp") continue;
-          const originalPath = new URL(memory.image_url).pathname.replace(/^\//, "");
-          const signed = await fetch("/api/admin/videos/upload-url", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contentType: "image/webp", size: poster.size, posterForPath: originalPath }),
-          });
-          const signedResult: { path?: string; uploadUrl?: string } = await signed.json();
-          if (!signed.ok || !signedResult.path || !signedResult.uploadUrl) continue;
-          const upload = await fetch(signedResult.uploadUrl, {
-            method: "PUT",
-            headers: { "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": "image/webp" },
-            body: poster,
-          });
-          if (!upload.ok) continue;
-          const saved = await fetch("/api/admin/videos/poster", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ memoryId: memory.id, posterPath: signedResult.path }),
-          });
-          const savedResult: { displayUrl?: string } = await saved.json();
-          if (saved.ok && savedResult.displayUrl) {
-            made += 1;
-            const displayUrl = savedResult.displayUrl;
-            setMemories((current) =>
-              current.map((m) => (m.id === memory.id ? { ...m, display_url: displayUrl } : m)),
-            );
-          }
-        } catch { /* satu video gagal tidak menghentikan yang lain */ }
-      }
-      if (!cancelled && made > 0) {
-        toast.success(`Thumbnail ${made} video selesai dibuat.`);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [adminMode, loading, memories]);
+    if (missing.length) void runPosterJob(missing);
+  }, [adminMode, loading, memories, runPosterJob]);
+
+  const missingPosters = memories.filter(
+    (m) => m.media_type === "video" && !m.display_url,
+  );
 
   // --- Store like bersama (kartu + lightbox) dengan optimistic update ---
   // Tampilan (state) selalu mencerminkan niat terakhir pengguna seketika
@@ -3276,6 +3295,39 @@ export function MemoryGallery() {
           )}
         </div>
       </header>
+
+      {adminMode && (posterJob || missingPosters.length > 0) && (
+        <aside aria-live="polite" className="poster-job-panel">
+          <strong>Thumbnail video</strong>
+          {posterJob?.running ? (
+            <span>Membuat {posterJob.done + 1} dari {posterJob.total}… jangan tutup tab ini.</span>
+          ) : posterJob ? (
+            <span>Selesai: {posterJob.made} dibuat{posterJob.failed.length ? `, ${posterJob.failed.length} gagal` : ""}.</span>
+          ) : (
+            <span>{missingPosters.length} video belum punya thumbnail.</span>
+          )}
+          {posterJob && !posterJob.running && posterJob.failed.length > 0 && (
+            <span className="poster-job-failed">{posterJob.failed.join(" · ")}</span>
+          )}
+          {!posterJob?.running && missingPosters.length > 0 && (
+            <button
+              className="poster-job-retry"
+              onClick={() => {
+                missingPosters.forEach((m) => posterAttemptedRef.current.delete(m.id));
+                void runPosterJob(missingPosters);
+              }}
+              type="button"
+            >
+              Coba lagi buat thumbnail
+            </button>
+          )}
+          {posterJob && !posterJob.running && missingPosters.length === 0 && (
+            <button className="poster-job-retry" onClick={() => setPosterJob(null)} type="button">
+              Tutup
+            </button>
+          )}
+        </aside>
+      )}
 
       <section
         aria-label="Sampul buku kenangan"
