@@ -437,7 +437,7 @@ function DetailVideo({ memory }: { memory: Memory }) {
           if (resume.playing) void video.play().catch(() => {});
         }}
         playsInline
-        poster={memory.display_url || undefined}
+        poster={memory.display_url ? `/api/original?id=${memory.id}&variant=poster` : undefined}
         preload="metadata"
         ref={videoRef}
         src={src}
@@ -534,10 +534,11 @@ function VideoThumbnail({ memory }: { memory: Memory }) {
   const [thumb, setThumb] = useState<string | null>(
     () => memory.display_url || videoThumbCache.get(memory.id) || null,
   );
+  const [posterFellBack, setPosterFellBack] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (thumb || memory.display_url) return;
+    if (thumb) return;
     const node = ref.current;
     if (!node) return;
     let cancelled = false;
@@ -559,7 +560,20 @@ function VideoThumbnail({ memory }: { memory: Memory }) {
     <span className="video-thumb" ref={ref}>
       {thumb ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img alt="" className="video-thumb-img" src={thumb} />
+        <img
+          alt=""
+          className="video-thumb-img"
+          onError={() => {
+            // Poster R2 langsung terblokir: mundur ke proxy domain sendiri.
+            if (!posterFellBack && memory.display_url) {
+              setPosterFellBack(true);
+              setThumb(`/api/original?id=${memory.id}&variant=poster`);
+            } else {
+              setThumb(null);
+            }
+          }}
+          src={thumb}
+        />
       ) : null}
     </span>
   );
