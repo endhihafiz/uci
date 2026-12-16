@@ -41,7 +41,7 @@ function sanitizeCategory(value: unknown): string {
 
 async function readJson(request: NextRequest) {
   try {
-    return await request.json() as { path?: unknown; title?: unknown; uploader?: unknown; category?: unknown };
+    return await request.json() as { path?: unknown; posterPath?: unknown; title?: unknown; uploader?: unknown; category?: unknown };
   } catch {
     return null;
   }
@@ -101,6 +101,31 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Poster thumbnail opsional: harus pasangan persis dari path video ini
+  // dan benar-benar ada di penyimpanan sebagai WebP kecil.
+  let displayUrl: string | null = null;
+  if (typeof body.posterPath === "string" && body.posterPath) {
+    const videoMatch = body.path.match(/^memory-videos\/(\d{4})\/([0-9a-f-]{36})\./i);
+    const expectedPoster = videoMatch
+      ? `memory-videos/${videoMatch[1]}/poster/${videoMatch[2]}.webp`
+      : null;
+    if (expectedPoster && body.posterPath === expectedPoster) {
+      try {
+        const poster = await headR2Object(r2, body.posterPath);
+        if (
+          poster &&
+          poster.contentType === "image/webp" &&
+          poster.size >= 1 &&
+          poster.size <= 2 * 1024 * 1024
+        ) {
+          displayUrl = r2PublicUrl(r2, body.posterPath);
+        }
+      } catch {
+        displayUrl = null;
+      }
+    }
+  }
+
   const uploader =
     typeof body.uploader === "string" && UPLOADER_NAMES.has(body.uploader)
       ? body.uploader
@@ -125,14 +150,17 @@ export async function POST(request: NextRequest) {
     category === LEGACY_CATEGORY ? [category] : [category, LEGACY_CATEGORY];
   const insertAttempts: Record<string, unknown>[] = [];
   for (const attemptCategory of categoryAttempts) {
-    if (uploader) {
-      insertAttempts.push({
-        ...baseFields,
-        category: attemptCategory,
-        uploader,
-      });
+    const variants: Record<string, unknown>[] = [];
+    if (uploader) variants.push({ ...baseFields, category: attemptCategory, uploader });
+    variants.push({ ...baseFields, category: attemptCategory });
+    // Poster dicoba lebih dulu; bila kolom display_url belum ada,
+    // percobaan berikutnya tanpa poster tetap menyimpan videonya.
+    if (displayUrl) {
+      for (const variant of variants) {
+        insertAttempts.push({ ...variant, display_url: displayUrl });
+      }
     }
-    insertAttempts.push({ ...baseFields, category: attemptCategory });
+    insertAttempts.push(...variants);
   }
 
   const insertMemory = (payload: Record<string, unknown>) =>
