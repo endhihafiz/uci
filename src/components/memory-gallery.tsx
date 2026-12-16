@@ -578,7 +578,7 @@ function getLikeSyncEntry(
 // Teks asli tetap terbaca pembaca layar lewat aria-label.
 const COVER_TITLE_SEGMENTS = [
   { text: "Buku kenangan ", highlight: false },
-  { text: "kita berdua", highlight: true },
+  { text: "uciii & hapiss", highlight: true },
 ] as const;
 const COVER_TITLE_TEXT = COVER_TITLE_SEGMENTS.map((s) => s.text).join("");
 const SCRAMBLE_GLYPHS = "abcdefghijklmnopqrstuvwxyz";
