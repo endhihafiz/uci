@@ -26,7 +26,7 @@ function isAllowedFileUrl(imageUrl: string) {
   }
 }
 
-export async function GET(request: NextRequest) {
+async function handle(request: NextRequest, headOnly: boolean) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!UUID_PATTERN.test(id)) {
     return NextResponse.json({ error: "ID kenangan tidak valid." }, { status: 400 });
@@ -56,12 +56,43 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Kenangan tidak ditemukan." }, { status: 404 });
   }
 
-  const range = request.headers.get("range");
-  const upstream = await fetch(memory.image_url, {
+  // Varian putar ringan video (?variant=playback): file turunan di
+  // memory-videos/<tahun>/playback/<uuid>.mp4|webm, dibuat browser admin
+  // saat unggah/migrasi. Tidak ada kolom database; keberadaannya dicek
+  // langsung ke penyimpanan. Tidak ada varian -> 404, klien memakai asli.
+  let fileUrl = memory.image_url;
+  if (request.nextUrl.searchParams.get("variant") === "playback") {
+    if (memory.media_type !== "video") {
+      return NextResponse.json({ error: "Varian putar hanya untuk video." }, { status: 404 });
+    }
+    let pathname = "";
+    try { pathname = new URL(memory.image_url).pathname; } catch { /* abaikan */ }
+    const match = pathname.match(/^\/memory-videos\/(\d{4})\/([0-9a-f-]{36})\.(?:mp4|mov|webm)$/i);
+    if (!match) {
+      return NextResponse.json({ error: "Varian putar tidak tersedia." }, { status: 404 });
+    }
+    const origin = new URL(memory.image_url).origin;
+    let found: string | null = null;
+    for (const ext of ["mp4", "webm"]) {
+      const candidate = `${origin}/memory-videos/${match[1]}/playback/${match[2]}.${ext}`;
+      try {
+        const probe = await fetch(candidate, { method: "HEAD", cache: "no-store" });
+        if (probe.ok) { found = candidate; break; }
+      } catch { /* coba ekstensi berikutnya */ }
+    }
+    if (!found) {
+      return NextResponse.json({ error: "Varian putar tidak tersedia." }, { status: 404 });
+    }
+    fileUrl = found;
+  }
+
+  const range = headOnly ? null : request.headers.get("range");
+  const upstream = await fetch(fileUrl, {
+    method: headOnly ? "HEAD" : "GET",
     cache: "no-store",
     headers: range ? { Range: range } : undefined,
   });
-  if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
+  if ((!upstream.ok && upstream.status !== 206) || (!headOnly && !upstream.body)) {
     return NextResponse.json(
       { error: "File gagal diambil dari penyimpanan." },
       { status: 502 },
@@ -81,5 +112,13 @@ export async function GET(request: NextRequest) {
     if (value) headers.set(name, value);
   }
 
-  return new Response(upstream.body, { status: upstream.status, headers });
+  return new Response(headOnly ? null : upstream.body, { status: upstream.status, headers });
+}
+
+export async function GET(request: NextRequest) {
+  return handle(request, false);
+}
+
+export async function HEAD(request: NextRequest) {
+  return handle(request, true);
 }
