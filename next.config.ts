@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
         hostname: "**.r2.dev",
         pathname: "/memories/**",
       },
+      {
+        // Poster thumbnail video di R2.
+        protocol: "https",
+        hostname: "**.r2.dev",
+        pathname: "/memory-videos/**",
+      },
     ],
   },
 };
