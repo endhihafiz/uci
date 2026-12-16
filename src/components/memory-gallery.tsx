@@ -312,12 +312,71 @@ async function uploadPlaybackVariant(
   }
 }
 
-// Sumber putar detail: langsung dari R2, varian ringan dulu lalu file
-// asli. Bila r2.dev terblokir di jaringan pengunjung, onError mundur
-// berurutan ke proxy /api/original (varian ringan, lalu asli).
+// Sumber putar detail: langsung dari R2 sesuai kualitas pilihan
+// (Ringan = varian putar ringan, Asli = file asli). Bila r2.dev
+// terblokir di jaringan pengunjung, onError mundur ke proxy
+// /api/original untuk kualitas yang sama.
+type VideoQuality = "ringan" | "asli";
+const VIDEO_QUALITY_KEY = "uci-video-quality";
 const playbackSrcCache = new Map<string, string>();
+
+function formatVideoSize(bytes: number | null): string {
+  if (!bytes || bytes <= 0) return "";
+  const mb = bytes / (1024 * 1024);
+  return ` · ${mb.toFixed(mb < 10 ? 1 : 0).replace(".", ",")} MB`;
+}
+
 function DetailVideo({ memory }: { memory: Memory }) {
   const proxyOriginal = `/api/original?id=${memory.id}`;
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const resumeRef = useRef<{ time: number; playing: boolean } | null>(null);
+  const [quality, setQuality] = useState<VideoQuality>(() => {
+    try {
+      return window.localStorage.getItem(VIDEO_QUALITY_KEY) === "asli"
+        ? "asli"
+        : "ringan";
+    } catch {
+      return "ringan";
+    }
+  });
+  const [sizes, setSizes] = useState<{ ringan: number | null; asli: number | null }>({
+    ringan: null,
+    asli: null,
+  });
+  const [variantKnown, setVariantKnown] = useState<boolean | null>(null);
+
+  // Ukuran + keberadaan varian ringan dicek lewat proxy (HEAD),
+  // supaya label pill akurat dan Ringan nonaktif bila tak ada varian.
+  useEffect(() => {
+    let active = true;
+    const head = async (url: string) => {
+      try {
+        const res = await fetch(url, { method: "HEAD" });
+        if (!res.ok) return null;
+        const len = Number(res.headers.get("content-length"));
+        return Number.isFinite(len) && len > 0 ? len : -1;
+      } catch {
+        return null;
+      }
+    };
+    void (async () => {
+      const [ringan, asli] = await Promise.all([
+        head(`${proxyOriginal}&variant=playback`),
+        head(proxyOriginal),
+      ]);
+      if (!active) return;
+      setVariantKnown(ringan !== null);
+      setSizes({
+        ringan: ringan && ringan > 0 ? ringan : null,
+        asli: asli && asli > 0 ? asli : null,
+      });
+    })();
+    return () => { active = false; };
+  }, [proxyOriginal]);
+
+  const effectiveQuality: VideoQuality =
+    quality === "ringan" && variantKnown === false ? "asli" : quality;
+
   const chain = useMemo(() => {
     const tester =
       typeof document !== "undefined" ? document.createElement("video") : null;
@@ -326,33 +385,85 @@ function DetailVideo({ memory }: { memory: Memory }) {
       const type = url.endsWith(".webm") ? "video/webm" : "video/mp4";
       return tester.canPlayType(type) !== "";
     });
-    return [
-      ...variants,
-      memory.image_url,
-      `${proxyOriginal}&variant=playback`,
-      proxyOriginal,
-    ].filter((url, i, arr) => url && arr.indexOf(url) === i);
-  }, [memory, proxyOriginal]);
-  const [index, setIndex] = useState(() => {
-    const cached = playbackSrcCache.get(memory.id);
-    const at = cached ? chain.indexOf(cached) : -1;
-    return at >= 0 ? at : 0;
-  });
+    const list =
+      effectiveQuality === "ringan"
+        ? [...variants, `${proxyOriginal}&variant=playback`]
+        : [memory.image_url, proxyOriginal];
+    return list.filter((url, i, arr) => url && arr.indexOf(url) === i);
+  }, [memory, proxyOriginal, effectiveQuality]);
+
+  const [index, setIndex] = useState(0);
   const src = chain[Math.min(index, chain.length - 1)];
+
+  const chooseQuality = (next: VideoQuality) => {
+    if (next === effectiveQuality) return;
+    const video = videoRef.current;
+    if (video) {
+      resumeRef.current = { time: video.currentTime, playing: !video.paused };
+    }
+    setIndex(0);
+    setQuality(next);
+    try { window.localStorage.setItem(VIDEO_QUALITY_KEY, next); } catch { /* abaikan */ }
+  };
+
   return (
-    <video
-      aria-label={memory.title}
-      className="detail-video"
-      controls
-      onCanPlay={() => playbackSrcCache.set(memory.id, src)}
-      onError={() => {
-        if (index < chain.length - 1) setIndex(index + 1);
-      }}
-      playsInline
-      poster={memory.display_url || undefined}
-      preload="metadata"
-      src={src}
-    />
+    <>
+      <video
+        aria-label={memory.title}
+        className="detail-video"
+        controls
+        key={`${memory.id}-${effectiveQuality}`}
+        onCanPlay={() => playbackSrcCache.set(memory.id, src)}
+        onError={() => {
+          if (index < chain.length - 1) {
+            const video = videoRef.current;
+            if (video) {
+              resumeRef.current = { time: video.currentTime, playing: !video.paused };
+            }
+            setIndex(index + 1);
+          } else if (effectiveQuality === "ringan") {
+            // Varian ringan gagal semua: mundur ke file asli.
+            chooseQuality("asli");
+          }
+        }}
+        onLoadedMetadata={(event) => {
+          const resume = resumeRef.current;
+          if (!resume) return;
+          resumeRef.current = null;
+          const video = event.currentTarget;
+          if (resume.time > 0 && Number.isFinite(video.duration)) {
+            video.currentTime = Math.min(resume.time, Math.max(0, video.duration - 0.1));
+          }
+          if (resume.playing) void video.play().catch(() => {});
+        }}
+        playsInline
+        poster={memory.display_url || undefined}
+        preload="metadata"
+        ref={videoRef}
+        src={src}
+      />
+      <div aria-label="Kualitas video" className="video-quality" role="group">
+        <span className="video-quality-label">Kualitas</span>
+        <button
+          aria-pressed={effectiveQuality === "ringan"}
+          className={`video-quality-pill${effectiveQuality === "ringan" ? " is-active" : ""}`}
+          disabled={variantKnown === false}
+          onClick={() => chooseQuality("ringan")}
+          title={variantKnown === false ? "Video ini belum punya versi ringan" : undefined}
+          type="button"
+        >
+          Ringan{formatVideoSize(sizes.ringan)}
+        </button>
+        <button
+          aria-pressed={effectiveQuality === "asli"}
+          className={`video-quality-pill${effectiveQuality === "asli" ? " is-active" : ""}`}
+          onClick={() => chooseQuality("asli")}
+          type="button"
+        >
+          Asli{formatVideoSize(sizes.asli)}
+        </button>
+      </div>
+    </>
   );
 }
 
