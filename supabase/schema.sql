@@ -25,7 +25,7 @@ alter table public.memories
 alter table public.memories
   add column if not exists uploader text;
 
--- Varian WebP ringan untuk tampilan web. image_url tetap file asli
+-- Varian WebP ringan untuk tampilan web (poster untuk video). image_url tetap file asli
 -- (untuk unduhan); display_url kosong berarti tampilkan image_url.
 alter table public.memories
   add column if not exists display_url text;
@@ -63,7 +63,7 @@ create policy "Anyone can add memories"
     )
     and (
       display_url is null
-      or display_url ~ '^https://[^/]+\.r2\.dev/memories/.+\.webp$'
+      or display_url ~ '^https://[^/]+\.r2\.dev/(memories|memory-videos)/.+\.webp$'
     )
   );
 
