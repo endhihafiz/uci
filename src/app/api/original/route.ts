@@ -43,7 +43,7 @@ async function handle(request: NextRequest, headOnly: boolean) {
   });
   const { data: memory, error } = await supabase
     .from("memories")
-    .select("image_url,media_type")
+    .select("image_url,media_type,display_url")
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -61,7 +61,14 @@ async function handle(request: NextRequest, headOnly: boolean) {
   // saat unggah/migrasi. Tidak ada kolom database; keberadaannya dicek
   // langsung ke penyimpanan. Tidak ada varian -> 404, klien memakai asli.
   let fileUrl = memory.image_url;
-  if (request.nextUrl.searchParams.get("variant") === "playback") {
+  if (request.nextUrl.searchParams.get("variant") === "poster") {
+    // Poster/thumbnail video (display_url) lewat domain sendiri:
+    // URL R2 langsung bisa terblokir di jaringan pengunjung.
+    if (!memory.display_url || !isAllowedFileUrl(memory.display_url)) {
+      return NextResponse.json({ error: "Poster tidak tersedia." }, { status: 404 });
+    }
+    fileUrl = memory.display_url;
+  } else if (request.nextUrl.searchParams.get("variant") === "playback") {
     if (memory.media_type !== "video") {
       return NextResponse.json({ error: "Varian putar hanya untuk video." }, { status: 404 });
     }
