@@ -283,7 +283,8 @@ button:disabled {
   font-size: clamp(54px, 8vw, 92px);
   font-weight: 700;
   letter-spacing: 0.01em;
-  line-height: 0.95;
+  line-height: 1.04;
+  text-wrap: balance;
   transform: rotate(-1.4deg);
   transform-origin: left center;
 }
@@ -295,6 +296,12 @@ button:disabled {
     rgba(226, 180, 88, 0.9) 94%,
     transparent 94%
   );
+}
+
+/* Tiap kata judul utuh dalam satu baris; pindah baris hanya di spasi. */
+.scramble-word {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 /* Animasi scramble judul sampul: huruf asli tak terlihat mengunci lebar,
