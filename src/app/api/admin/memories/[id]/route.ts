@@ -115,6 +115,20 @@ export async function DELETE(
         "Data foto terhapus, tetapi varian tampilan di R2 perlu dibersihkan manual.";
     }
   }
+  // Varian putar ringan video ikut dibersihkan bila ada.
+  const playbackMatch = r2Path?.match(
+    /^memory-videos\/(\d{4})\/([0-9a-f-]{36})\.(?:mp4|mov|webm)$/i,
+  );
+  if (r2 && playbackMatch) {
+    for (const ext of ["mp4", "webm"]) {
+      try {
+        await deleteR2Object(
+          r2,
+          `memory-videos/${playbackMatch[1]}/playback/${playbackMatch[2]}.${ext}`,
+        );
+      } catch { /* mungkin memang tidak ada */ }
+    }
+  }
   if (r2 && r2Path) {
     try {
       await deleteR2Object(r2, r2Path);
