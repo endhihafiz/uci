@@ -80,6 +80,117 @@ function displayImageUrl(memory: Memory): string {
   return memory.display_url || memory.image_url;
 }
 
+// Tangkap satu frame video (sekitar detik pertama) menjadi gambar WebP
+// ringan untuk thumbnail/poster. Kegagalan apa pun berarti tanpa poster.
+async function captureVideoPoster(source: Blob | string): Promise<Blob | null> {
+  const url = typeof source === "string" ? source : URL.createObjectURL(source);
+  try {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = url;
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("timeout")), 20000);
+      video.onloadedmetadata = () => { window.clearTimeout(timer); resolve(); };
+      video.onerror = () => { window.clearTimeout(timer); reject(new Error("gagal")); };
+    });
+    const target = Number.isFinite(video.duration) && video.duration > 0
+      ? Math.min(1, video.duration / 2) : 0;
+    if (target > 0) {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, 10000);
+        video.onseeked = () => { window.clearTimeout(timer); resolve(); };
+        video.currentTime = target;
+      });
+    }
+    if (!video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    video.removeAttribute("src");
+    video.load();
+    return await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.8),
+    );
+  } catch {
+    return null;
+  } finally {
+    if (typeof source !== "string") URL.revokeObjectURL(url);
+  }
+}
+
+// Thumbnail video lama (belum punya poster): frame ditangkap malas saat
+// kartu mendekati layar, satu per satu lewat antrean, lalu disimpan di
+// memori + localStorage supaya kunjungan berikutnya langsung tampil.
+const videoThumbCache = new Map<string, string>();
+let videoThumbQueue: Promise<unknown> = Promise.resolve();
+
+function queueVideoThumbnail(memoryId: string): Promise<string | null> {
+  const cached = videoThumbCache.get(memoryId);
+  if (cached) return Promise.resolve(cached);
+  try {
+    const stored = window.localStorage.getItem(`uci-video-thumb-${memoryId}`);
+    if (stored) { videoThumbCache.set(memoryId, stored); return Promise.resolve(stored); }
+  } catch { /* abaikan */ }
+  const job = videoThumbQueue.then(async () => {
+    const blob = await captureVideoPoster(`/api/original?id=${memoryId}`);
+    if (!blob) return null;
+    const dataUrl = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+    if (dataUrl) {
+      videoThumbCache.set(memoryId, dataUrl);
+      try { window.localStorage.setItem(`uci-video-thumb-${memoryId}`, dataUrl); } catch { /* penuh, abaikan */ }
+    }
+    return dataUrl;
+  });
+  videoThumbQueue = job.catch(() => null);
+  return job;
+}
+
+function VideoThumbnail({ memory }: { memory: Memory }) {
+  const [thumb, setThumb] = useState<string | null>(
+    () => memory.display_url || videoThumbCache.get(memory.id) || null,
+  );
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (thumb || memory.display_url) return;
+    const node = ref.current;
+    if (!node) return;
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        void queueVideoThumbnail(memory.id).then((result) => {
+          if (!cancelled && result) setThumb(result);
+        });
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(node);
+    return () => { cancelled = true; observer.disconnect(); };
+  }, [memory.display_url, memory.id, thumb]);
+
+  return (
+    <span className="video-thumb" ref={ref}>
+      {thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img alt="" className="video-thumb-img" src={thumb} />
+      ) : null}
+    </span>
+  );
+}
+
 // Buat varian tampilan WebP ringan (maks 1600px, kualitas 80) di browser.
 // File aslinya tidak disentuh sama sekali. GIF dilewati agar animasinya
 // tetap hidup; kegagalan apa pun berarti tampil memakai file asli.
@@ -965,6 +1076,7 @@ function MemoryLightbox({
                 className="detail-video"
                 controls
                 playsInline
+                poster={memory.display_url || undefined}
                 preload="metadata"
                 src={`/api/original?id=${memory.id}`}
               />
@@ -1556,13 +1668,7 @@ function CoverPolaroid({
         <span aria-hidden="true" className="tape" />
         <span className="cover-polaroid-media">
           {fallback.media_type === "video" ? (
-            <video
-              aria-hidden="true"
-              muted
-              playsInline
-              preload="metadata"
-              src={`/api/original?id=${fallback.id}`}
-            />
+            <VideoThumbnail memory={fallback} />
           ) : (
             <Image
               alt=""
@@ -2488,11 +2594,45 @@ export function MemoryGallery() {
         throw new Error(`Unggahan video ditolak penyimpanan (${uploadResponse.status}).`);
       }
 
+      // Poster thumbnail dari frame video; gagal pun video tetap tersimpan,
+      // galeri akan menangkap frame-nya sendiri saat kartu terlihat.
+      let posterPath = "";
+      try {
+        const poster = await captureVideoPoster(videoFile);
+        if (poster && poster.type === "image/webp" && poster.size > 0) {
+          const posterSigned = await fetch("/api/admin/videos/upload-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contentType: "image/webp",
+              size: poster.size,
+              posterForPath: uploadPath,
+            }),
+          });
+          const posterResult: { path?: string; uploadUrl?: string } =
+            await posterSigned.json();
+          if (posterSigned.ok && posterResult.path && posterResult.uploadUrl) {
+            const posterUpload = await fetch(posterResult.uploadUrl, {
+              method: "PUT",
+              headers: {
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "Content-Type": "image/webp",
+              },
+              body: poster,
+            });
+            if (posterUpload.ok) posterPath = posterResult.path;
+          }
+        }
+      } catch {
+        posterPath = "";
+      }
+
       const saveResponse = await fetch("/api/admin/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           path: uploadPath,
+          posterPath: posterPath || undefined,
           title,
           uploader: uploaderChoice,
           category: chosenCategory,
@@ -3139,13 +3279,7 @@ export function MemoryGallery() {
                       <span aria-hidden="true" className="tape" />
                       <span className="polaroid-media">
                         {memory.media_type === "video" ? (
-                          <video
-                            aria-label={memory.title}
-                            muted
-                            playsInline
-                            preload="none"
-                            src={`/api/original?id=${memory.id}`}
-                          />
+                          <VideoThumbnail memory={memory} />
                         ) : (
                           <Image
                             alt={memory.title}
