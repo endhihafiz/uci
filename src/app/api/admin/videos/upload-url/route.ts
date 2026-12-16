@@ -25,11 +25,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Mode admin tidak aktif." }, { status: 401 });
   }
 
-  let body: { contentType?: unknown; size?: unknown };
+  let body: { contentType?: unknown; size?: unknown; posterForPath?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
+  }
+
+  // Poster thumbnail WebP untuk video yang baru saja diunggah: path-nya
+  // diturunkan dari path video agar keduanya selalu berpasangan.
+  if (typeof body.posterForPath === "string") {
+    const match = body.posterForPath.match(
+      /^memory-videos\/(\d{4})\/([0-9a-f-]{36})\.(?:mp4|mov|webm)$/i,
+    );
+    if (
+      !match ||
+      body.contentType !== "image/webp" ||
+      typeof body.size !== "number" ||
+      !Number.isInteger(body.size) ||
+      body.size < 1 ||
+      body.size > 2 * 1024 * 1024
+    ) {
+      return NextResponse.json({ error: "Data poster video tidak valid." }, { status: 400 });
+    }
+    const config = getR2Config();
+    if (!config) {
+      return NextResponse.json({ error: "Penyimpanan video belum terhubung." }, { status: 503 });
+    }
+    const posterPath = `memory-videos/${match[1]}/poster/${match[2]}.webp`;
+    return NextResponse.json({
+      path: posterPath,
+      uploadUrl: createR2PresignedPutUrl(config, posterPath, body.contentType, body.size),
+      imageUrl: r2PublicUrl(config, posterPath),
+    });
   }
 
   if (
