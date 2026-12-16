@@ -3,7 +3,7 @@ export type Memory = {
   title: string;
   description: string;
   image_url: string;
-  // Varian WebP ringan untuk tampilan; kosong untuk kenangan lama/video.
+  // Varian WebP ringan untuk tampilan (poster untuk video); kosong untuk kenangan lama.
   display_url?: string | null;
   media_type: "image" | "video";
   category: string;
