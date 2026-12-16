@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Mode admin tidak aktif." }, { status: 401 });
   }
 
-  let body: { contentType?: unknown; size?: unknown; posterForPath?: unknown };
+  let body: { contentType?: unknown; size?: unknown; posterForPath?: unknown; playbackForPath?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -57,6 +57,36 @@ export async function POST(request: NextRequest) {
       path: posterPath,
       uploadUrl: createR2PresignedPutUrl(config, posterPath, body.contentType, body.size),
       imageUrl: r2PublicUrl(config, posterPath),
+    });
+  }
+
+  // Varian putar ringan (hasil transcode di browser admin): path-nya
+  // diturunkan dari path video asli, tanpa kolom database baru.
+  // memory-videos/<tahun>/playback/<uuid>.webm|mp4
+  if (typeof body.playbackForPath === "string") {
+    const match = body.playbackForPath.match(
+      /^memory-videos\/(\d{4})\/([0-9a-f-]{36})\.(?:mp4|mov|webm)$/i,
+    );
+    const ext = body.contentType === "video/mp4" ? "mp4"
+      : body.contentType === "video/webm" ? "webm" : null;
+    if (
+      !match || !ext ||
+      typeof body.size !== "number" ||
+      !Number.isInteger(body.size) ||
+      body.size < 1 ||
+      body.size > MAX_VIDEO_BYTES
+    ) {
+      return NextResponse.json({ error: "Data varian putar video tidak valid." }, { status: 400 });
+    }
+    const config = getR2Config();
+    if (!config) {
+      return NextResponse.json({ error: "Penyimpanan video belum terhubung." }, { status: 503 });
+    }
+    const playbackPath = `memory-videos/${match[1]}/playback/${match[2]}.${ext}`;
+    return NextResponse.json({
+      path: playbackPath,
+      uploadUrl: createR2PresignedPutUrl(config, playbackPath, ext === "mp4" ? "video/mp4" : "video/webm", body.size, 1800),
+      imageUrl: r2PublicUrl(config, playbackPath),
     });
   }
 
