@@ -2391,6 +2391,138 @@ button:disabled {
   }
 }
 
+/* ---------- Animasi hidup scrapbook ----------
+   Semua hanya transform/opacity (properti translate/rotate/scale terpisah
+   agar tidak menimpa transform kemiringan yang sudah ada), dan blok
+   prefers-reduced-motion di bawah mematikannya. */
+
+/* Avatar sampul melayang lembut, bergantian ritmenya. */
+.cover-avatar-media {
+  animation: avatar-bob 3.6s ease-in-out infinite alternate;
+}
+
+.cover-avatar-uci .cover-avatar-media {
+  animation-delay: -1.8s;
+}
+
+@keyframes avatar-bob {
+  from {
+    translate: 0 0;
+    rotate: -0.6deg;
+  }
+
+  to {
+    translate: 0 -5px;
+    rotate: 0.6deg;
+  }
+}
+
+/* Bintang logo berkelip pelan. */
+.wordmark-star {
+  animation: star-twinkle 4.5s ease-in-out infinite;
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+
+  50% {
+    scale: 1.18;
+    rotate: 14deg;
+  }
+}
+
+/* Hati like meletup kecil saat aktif. */
+.detail-like.is-liked svg {
+  animation: heart-pop 450ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+@keyframes heart-pop {
+  0% {
+    scale: 0.6;
+  }
+
+  55% {
+    scale: 1.35;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+/* Sentuhan tombol terasa ditekan. */
+.add-memory-button:active {
+  transform: rotate(-1deg) scale(0.96);
+}
+
+.book-icon-button:active,
+.detail-action:active,
+.detail-nav-button:active {
+  scale: 0.94;
+}
+
+.cover-cta:active {
+  transform: rotate(0.6deg) scale(0.96);
+}
+
+.book-nav-pill {
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.book-nav-pill:hover {
+  transform: translateY(-1px);
+}
+
+/* Hover halus hanya untuk penunjuk presisi: selotip bergoyang, foto
+   membesar sedikit, catatan terangkat. */
+@media (hover: hover) and (pointer: fine) {
+  .polaroid:hover .tape,
+  .sticky-note:hover .tape {
+    animation: tape-wiggle 500ms ease-in-out;
+  }
+
+  .polaroid-media > img,
+  .polaroid-media > video {
+    transition: transform 450ms ease;
+  }
+
+  .polaroid:hover .polaroid-media > img,
+  .polaroid:hover .polaroid-media > video {
+    transform: scale(1.035);
+  }
+
+  .sticky-note {
+    transition: transform 220ms ease, box-shadow 220ms ease;
+  }
+
+  .sticky-note:hover {
+    box-shadow: 0 18px 32px rgba(69, 49, 36, 0.2);
+    transform: rotate(0deg) translateY(-4px);
+  }
+}
+
+@keyframes tape-wiggle {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+
+  30% {
+    rotate: -2.4deg;
+  }
+
+  65% {
+    rotate: 1.8deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
