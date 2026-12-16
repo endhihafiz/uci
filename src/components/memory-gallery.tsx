@@ -124,6 +124,196 @@ async function captureVideoPoster(source: Blob | string): Promise<Blob | null> {
   }
 }
 
+// Varian putar ringan: video ditranscode di browser admin (canvas +
+// MediaRecorder, maks 720p) supaya mulai memutarnya cepat. File asli
+// tetap tersimpan untuk unduhan. MP4 dipilih bila browser mendukung
+// (Safari), selain itu WebM; pemutar memeriksa dukungan sebelum memakai
+// varian dan mundur ke file asli bila tidak cocok. Prosesnya real-time
+// (sepanjang durasi video), kegagalan apa pun berarti tanpa varian.
+async function createPlaybackVariant(
+  source: Blob,
+  onProgress?: (ratio: number) => void,
+): Promise<Blob | null> {
+  const mimeCandidates = [
+    "video/mp4;codecs=avc1.640028,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+  if (typeof MediaRecorder === "undefined") return null;
+  const mimeType = mimeCandidates.find((type) => {
+    try { return MediaRecorder.isTypeSupported(type); } catch { return false; }
+  });
+  if (!mimeType) return null;
+  const url = URL.createObjectURL(source);
+  const video = document.createElement("video");
+  let audioContext: AudioContext | null = null;
+  try {
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = url;
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("timeout")), 30000);
+      video.onloadedmetadata = () => { window.clearTimeout(timer); resolve(); };
+      video.onerror = () => { window.clearTimeout(timer); reject(new Error("gagal")); };
+    });
+    if (!video.videoWidth || !video.videoHeight || !Number.isFinite(video.duration) || video.duration <= 0) {
+      return null;
+    }
+    const scale = Math.min(1, 1280 / video.videoWidth, 720 / video.videoHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
+    canvas.height = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
+    const context = canvas.getContext("2d");
+    if (!context || typeof canvas.captureStream !== "function") return null;
+    const stream = canvas.captureStream(30);
+    // Suara diambil lewat WebAudio tanpa diteruskan ke speaker, jadi
+    // prosesnya senyap di perangkat admin.
+    try {
+      audioContext = new AudioContext();
+      const sourceNode = audioContext.createMediaElementSource(video);
+      const destination = audioContext.createMediaStreamDestination();
+      sourceNode.connect(destination);
+      for (const track of destination.stream.getAudioTracks()) stream.addTrack(track);
+    } catch { /* tanpa suara pun varian tetap berguna */ }
+    const pixels = canvas.width * canvas.height;
+    const videoBitsPerSecond = Math.round(
+      Math.min(1_800_000, Math.max(600_000, pixels * 1.6)),
+    );
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond,
+      audioBitsPerSecond: 96_000,
+    });
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    const stopped = new Promise<void>((resolve) => {
+      recorder.onstop = () => resolve();
+    });
+    let drawing = true;
+    const draw = () => {
+      if (!drawing) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (onProgress && video.duration > 0) {
+        onProgress(Math.min(1, video.currentTime / video.duration));
+      }
+      const frameVideo = video as HTMLVideoElement & {
+        requestVideoFrameCallback?: (cb: () => void) => void;
+      };
+      if (frameVideo.requestVideoFrameCallback) {
+        frameVideo.requestVideoFrameCallback(draw);
+      } else {
+        window.requestAnimationFrame(draw);
+      }
+    };
+    recorder.start(1000);
+    draw();
+    await video.play();
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => reject(new Error("timeout")),
+        (video.duration + 30) * 1000,
+      );
+      video.onended = () => { window.clearTimeout(timer); resolve(); };
+      video.onerror = () => { window.clearTimeout(timer); reject(new Error("gagal")); };
+    });
+    drawing = false;
+    recorder.stop();
+    await stopped;
+    const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+    return blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+    if (audioContext) void audioContext.close().catch(() => undefined);
+  }
+}
+
+// Unggah varian putar untuk path video asli tertentu. Mengembalikan
+// true bila tersimpan; kegagalan tidak menggagalkan unggahan video.
+async function uploadPlaybackVariant(
+  originalPath: string,
+  variant: Blob,
+): Promise<boolean> {
+  try {
+    const signed = await fetch("/api/admin/videos/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contentType: variant.type,
+        size: variant.size,
+        playbackForPath: originalPath,
+      }),
+    });
+    const result: { path?: string; uploadUrl?: string } = await signed.json();
+    if (!signed.ok || !result.uploadUrl) return false;
+    const upload = await fetch(result.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Type": variant.type,
+      },
+      body: variant,
+    });
+    return upload.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Sumber putar detail: varian ringan bila ada dan formatnya didukung
+// browser ini, selain itu file asli. Hasil pemeriksaan di-cache per id.
+const playbackSrcCache = new Map<string, string>();
+function DetailVideo({ memory }: { memory: Memory }) {
+  const original = `/api/original?id=${memory.id}`;
+  const [src, setSrc] = useState(
+    () => playbackSrcCache.get(memory.id) || original,
+  );
+  useEffect(() => {
+    if (playbackSrcCache.has(memory.id)) return;
+    let active = true;
+    void (async () => {
+      let chosen = original;
+      try {
+        const variant = `${original}&variant=playback`;
+        const probe = await fetch(variant, { method: "HEAD" });
+        if (probe.ok) {
+          const type = probe.headers.get("content-type") || "";
+          const tester = document.createElement("video");
+          if (!type || tester.canPlayType(type) !== "") chosen = variant;
+        }
+      } catch { /* tetap file asli */ }
+      playbackSrcCache.set(memory.id, chosen);
+      if (active && chosen !== original) setSrc(chosen);
+    })();
+    return () => { active = false; };
+  }, [memory.id, original]);
+  return (
+    <video
+      aria-label={memory.title}
+      className="detail-video"
+      controls
+      onError={() => {
+        if (src !== original) {
+          playbackSrcCache.set(memory.id, original);
+          setSrc(original);
+        }
+      }}
+      playsInline
+      poster={memory.display_url || undefined}
+      preload="metadata"
+      src={src}
+    />
+  );
+}
+
 // Thumbnail video lama (belum punya poster): frame ditangkap malas saat
 // kartu mendekati layar, satu per satu lewat antrean, lalu disimpan di
 // memori + localStorage supaya kunjungan berikutnya langsung tampil.
@@ -1071,15 +1261,7 @@ function MemoryLightbox({
             tabIndex={memory.media_type === "video" ? undefined : 0}
           >
             {memory.media_type === "video" ? (
-              <video
-                aria-label={memory.title}
-                className="detail-video"
-                controls
-                playsInline
-                poster={memory.display_url || undefined}
-                preload="metadata"
-                src={`/api/original?id=${memory.id}`}
-              />
+              <DetailVideo memory={memory} />
             ) : (
               <Image
                 alt={memory.title}
@@ -1831,6 +2013,9 @@ export function MemoryGallery() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUploadStatus, setVideoUploadStatus] = useState("");
+  const [migratingPlayback, setMigratingPlayback] = useState(false);
+  const [playbackMigrationStatus, setPlaybackMigrationStatus] = useState("");
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(true);
   const [missingVariables, setMissingVariables] = useState<string[]>([]);
@@ -2563,6 +2748,7 @@ export function MemoryGallery() {
       "Video Roblox";
     let uploadPath = "";
     setUploadingVideo(true);
+    setVideoUploadStatus("Mengunggah video asli...");
 
     try {
       const signedResponse = await fetch("/api/admin/videos/upload-url", {
@@ -2627,6 +2813,25 @@ export function MemoryGallery() {
         posterPath = "";
       }
 
+      // Varian putar ringan dari file yang sama; prosesnya real-time
+      // sepanjang durasi video dan kegagalannya tidak menggagalkan
+      // unggahan. Video kecil dilewati karena aslinya sudah ringan.
+      if (videoFile.size > 3 * 1024 * 1024) {
+        try {
+          setVideoUploadStatus("Membuat versi putar ringan...");
+          const variant = await createPlaybackVariant(videoFile, (ratio) => {
+            setVideoUploadStatus(
+              `Membuat versi putar ringan... ${Math.round(ratio * 100)}%`,
+            );
+          });
+          if (variant && variant.size < videoFile.size * 0.85) {
+            setVideoUploadStatus("Mengunggah versi putar ringan...");
+            await uploadPlaybackVariant(uploadPath, variant);
+          }
+        } catch { /* tanpa varian, pemutaran memakai file asli */ }
+      }
+      setVideoUploadStatus("Menyimpan data video...");
+
       const saveResponse = await fetch("/api/admin/videos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2675,6 +2880,68 @@ export function MemoryGallery() {
       );
     } finally {
       setUploadingVideo(false);
+      setVideoUploadStatus("");
+    }
+  }
+
+  // Migrasi sementara: buatkan varian putar ringan untuk video lama,
+  // satu per satu di browser admin ini. Video yang sudah punya varian
+  // atau ukurannya kecil dilewati. Tab harus tetap terbuka selama proses.
+  async function migratePlaybackVariants() {
+    if (!adminMode || migratingPlayback) return;
+    const videos = memories.filter((memory) => memory.media_type === "video");
+    if (!videos.length) {
+      toast("Tidak ada video di galeri.");
+      return;
+    }
+    setMigratingPlayback(true);
+    let done = 0;
+    let skipped = 0;
+    let failed = 0;
+    try {
+      for (let index = 0; index < videos.length; index += 1) {
+        const memory = videos[index];
+        const label = `Video ${index + 1}/${videos.length}: ${memory.title}`;
+        try {
+          const probe = await fetch(
+            `/api/original?id=${memory.id}&variant=playback`,
+            { method: "HEAD" },
+          );
+          if (probe.ok) { skipped += 1; continue; }
+          setPlaybackMigrationStatus(`${label} — mengunduh asli...`);
+          const originalResponse = await fetch(`/api/original?id=${memory.id}`);
+          if (!originalResponse.ok) throw new Error("unduh gagal");
+          const original = await originalResponse.blob();
+          if (original.size <= 3 * 1024 * 1024) { skipped += 1; continue; }
+          const variant = await createPlaybackVariant(original, (ratio) => {
+            setPlaybackMigrationStatus(
+              `${label} — membuat versi ringan ${Math.round(ratio * 100)}%`,
+            );
+          });
+          if (!variant || variant.size >= original.size * 0.85) {
+            skipped += 1;
+            continue;
+          }
+          const originalPath = decodeURIComponent(
+            new URL(memory.image_url).pathname.slice(1),
+          );
+          setPlaybackMigrationStatus(`${label} — mengunggah versi ringan...`);
+          const uploaded = await uploadPlaybackVariant(originalPath, variant);
+          if (!uploaded) throw new Error("unggah varian gagal");
+          playbackSrcCache.delete(memory.id);
+          done += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      setPlaybackMigrationStatus(
+        `Selesai: ${done} dibuat, ${skipped} dilewati, ${failed} gagal.`,
+      );
+      toast.success(
+        `Versi putar ringan: ${done} dibuat, ${skipped} dilewati, ${failed} gagal.`,
+      );
+    } finally {
+      setMigratingPlayback(false);
     }
   }
 
@@ -3201,9 +3468,39 @@ export function MemoryGallery() {
                   type="submit"
                 >
                   <Upload size={15} />{" "}
-                  {uploadingVideo ? "Mengunggah..." : "Simpan video"}
+                  {uploadingVideo
+                    ? videoUploadStatus || "Mengunggah..."
+                    : "Simpan video"}
                 </button>
               </form>
+            )}
+            {adminMode && (
+              <div className="upload-form video-upload-form">
+                <div className="video-upload-head">
+                  <span className="eyebrow">Khusus admin · sementara</span>
+                  <h3>Versi putar ringan video lama</h3>
+                </div>
+                <p className="upload-privacy">
+                  Membuat versi ringan (maks 720p) untuk video lama supaya
+                  cepat diputar. File asli tetap untuk unduhan. Prosesnya
+                  berjalan di browser ini sepanjang durasi tiap video, jadi
+                  biarkan tab ini terbuka sampai selesai. Yang sudah punya
+                  versi ringan dilewati otomatis.
+                </p>
+                {playbackMigrationStatus && (
+                  <p className="upload-privacy">{playbackMigrationStatus}</p>
+                )}
+                <button
+                  className="secondary-button"
+                  disabled={migratingPlayback}
+                  onClick={() => void migratePlaybackVariants()}
+                  type="button"
+                >
+                  {migratingPlayback
+                    ? "Sedang memproses..."
+                    : "Buat versi ringan video lama"}
+                </button>
+              </div>
             )}
           </section>
         </div>
