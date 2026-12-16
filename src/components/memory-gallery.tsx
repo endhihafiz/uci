@@ -224,6 +224,100 @@ function getLikeSyncEntry(
   return entry;
 }
 
+// Judul sampul dengan animasi scramble: huruf-huruf berputar acak lalu
+// menetap dari kiri ke kanan. Lebar tiap huruf dikunci oleh huruf aslinya
+// (ghost tak terlihat) agar tata letak tidak bergeser selama animasi.
+// Teks asli tetap terbaca pembaca layar lewat aria-label.
+const COVER_TITLE_SEGMENTS = [
+  { text: "Buku kenangan ", highlight: false },
+  { text: "kita berdua", highlight: true },
+] as const;
+const COVER_TITLE_TEXT = COVER_TITLE_SEGMENTS.map((s) => s.text).join("");
+const SCRAMBLE_GLYPHS = "abcdefghijklmnopqrstuvwxyz";
+
+function ScrambleCoverTitle() {
+  const [display, setDisplay] = useState<string[]>(() =>
+    COVER_TITLE_TEXT.split(""),
+  );
+  const frameRef = useRef<number | null>(null);
+  const runningRef = useRef(false);
+
+  const play = useCallback(() => {
+    if (runningRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    runningRef.current = true;
+    const chars = COVER_TITLE_TEXT.split("");
+    const start = performance.now();
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      let done = true;
+      const next = chars.map((char, index) => {
+        if (char === " ") return char;
+        // Huruf menetap bergiliran dari kiri; sebelum gilirannya ia
+        // berganti-ganti acak, huruf besar tetap huruf besar.
+        const settleAt = 250 + index * 55;
+        if (elapsed >= settleAt) return char;
+        done = false;
+        const glyph =
+          SCRAMBLE_GLYPHS[Math.floor(Math.random() * SCRAMBLE_GLYPHS.length)];
+        return char === char.toUpperCase() ? glyph.toUpperCase() : glyph;
+      });
+      setDisplay(next);
+      if (!done) {
+        frameRef.current = requestAnimationFrame(tick);
+      } else {
+        runningRef.current = false;
+        frameRef.current = null;
+      }
+    };
+    frameRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    play();
+    return () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      runningRef.current = false;
+    };
+  }, [play]);
+
+  let offset = 0;
+  return (
+    <h1
+      aria-label={COVER_TITLE_TEXT}
+      className="cover-title"
+      onMouseEnter={() => {
+        // Putar ulang hanya untuk tetikus/trackpad, bukan sentuhan.
+        if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+          play();
+        }
+      }}
+    >
+      <span aria-hidden="true">
+        {COVER_TITLE_SEGMENTS.map((segment) => {
+          const segmentChars = segment.text.split("").map((char, i) => {
+            const shown = display[offset + i] ?? char;
+            return (
+              <span className="scramble-char" key={offset + i}>
+                <span className="scramble-ghost">{char}</span>
+                <span className="scramble-face">{shown}</span>
+              </span>
+            );
+          });
+          offset += segment.text.length;
+          return segment.highlight ? (
+            <span className="cover-highlight" key={segment.text}>
+              {segmentChars}
+            </span>
+          ) : (
+            <span key={segment.text}>{segmentChars}</span>
+          );
+        })}
+      </span>
+    </h1>
+  );
+}
+
 function MemoryCardStats({
   memoryId,
   likeCount,
@@ -2733,9 +2827,7 @@ export function MemoryGallery() {
       >
         <div className="book-cover-inner">
           <div className="book-cover-copy">
-            <h1 className="cover-title">
-              Buku kenangan <span className="cover-highlight">kita berdua</span>
-            </h1>
+            <ScrambleCoverTitle />
             <p className="cover-subtitle">
               Semua foto dan video main bareng terkumpul di satu buku. Tinggal
               gulir ke bawah — semua momen tersimpan rapi di sini, lengkap

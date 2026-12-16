@@ -297,6 +297,24 @@ button:disabled {
   );
 }
 
+/* Animasi scramble judul sampul: huruf asli tak terlihat mengunci lebar,
+   huruf acak tampil menumpuk di atasnya, jadi judul tidak bergeser. */
+.scramble-char {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+
+.scramble-ghost {
+  visibility: hidden;
+}
+
+.scramble-face {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+}
+
 .cover-subtitle {
   max-width: 480px;
   margin: 0;
