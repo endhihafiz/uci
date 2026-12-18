@@ -35,8 +35,11 @@ create index if not exists memories_memory_date_idx
 
 alter table public.memories enable row level security;
 
-grant select, insert on public.memories to anon, authenticated;
-revoke update, delete on public.memories from anon, authenticated;
+-- Unggahan kenangan khusus admin (lewat API server dengan service role).
+-- Pengunjung hanya boleh membaca; menjalankan ulang file ini TIDAK
+-- membuka unggahan publik.
+grant select on public.memories to anon, authenticated;
+revoke insert, update, delete on public.memories from anon, authenticated;
 
 drop policy if exists "Memories are visible to everyone" on public.memories;
 create policy "Memories are visible to everyone"
@@ -47,25 +50,7 @@ drop policy if exists "Admins can insert memories" on public.memories;
 drop policy if exists "Admins can update memories" on public.memories;
 drop policy if exists "Admins can delete memories" on public.memories;
 drop policy if exists "Anyone can add memories" on public.memories;
-create policy "Anyone can add memories"
-  on public.memories for insert
-  to anon, authenticated
-  with check (
-    char_length(title) between 1 and 120
-    and char_length(description) <= 2000
-    and media_type = 'image'
-    and char_length(btrim(category)) between 1 and 24
-    and is_favorite = false
-    and memory_date <= current_date
-    and (
-      image_url ~ '^https://[^/]+\.r2\.dev/memories/.+$'
-      or image_url ~ '^https://[^/]+/storage/v1/object/public/memories/.+$'
-    )
-    and (
-      display_url is null
-      or display_url ~ '^https://[^/]+\.r2\.dev/(memories|memory-videos)/.+\.webp$'
-    )
-  );
+-- Tidak ada policy insert publik: kenangan baru hanya dari mode admin.
 
 create table if not exists public.memory_comments (
   id uuid primary key default gen_random_uuid(),
@@ -219,11 +204,9 @@ create policy "Memory videos are public"
 
 drop policy if exists "Admins can upload memory images" on storage.objects;
 drop policy if exists "Anyone can upload memory images" on storage.objects;
-create policy "Anyone can upload memory images"
-  on storage.objects for insert
-  to anon, authenticated
-  with check (bucket_id = 'memories');
+-- Tidak ada policy unggah publik ke Storage; media baru masuk lewat
+-- mode admin ke R2. Bucket lama hanya cadangan baca.
 
 drop policy if exists "Admins can update memory images" on storage.objects;
 drop policy if exists "Admins can delete memory images" on storage.objects;
-revoke update, delete on storage.objects from anon, authenticated;
+revoke insert, update, delete on storage.objects from anon, authenticated;
