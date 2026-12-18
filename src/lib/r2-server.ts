@@ -31,6 +31,29 @@ export function r2PublicUrl(config: R2Config, path: string) {
   return `${config.publicUrl}/${path}`;
 }
 
+// Bucket yang sama bisa diakses lewat domain sendiri dan alamat
+// pengembangan r2.dev lama. Keduanya diterima selama masa peralihan,
+// supaya foto lama tetap bisa dibuka/dihapus setelah R2_PUBLIC_URL
+// diganti ke media.hapis.app.
+const KNOWN_R2_PUBLIC_ORIGINS = new Set([
+  "https://media.hapis.app",
+  "https://pub-e138dd4c03a54c78b9ff59d2e029c37f.r2.dev",
+]);
+
+export function isR2PublicUrl(
+  config: R2Config | null,
+  imageUrl: string,
+): boolean {
+  try {
+    const url = new URL(imageUrl);
+    if (url.protocol !== "https:") return false;
+    if (KNOWN_R2_PUBLIC_ORIGINS.has(url.origin)) return true;
+    return config !== null && url.origin === new URL(config.publicUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 // Ambil path objek dari URL publik R2. Mengembalikan null bila URL bukan
 // milik bucket R2 situs ini (misalnya URL Supabase Storage lama).
 export function r2PathFromPublicUrl(
@@ -38,9 +61,8 @@ export function r2PathFromPublicUrl(
   imageUrl: string,
 ): string | null {
   try {
+    if (!isR2PublicUrl(config, imageUrl)) return null;
     const url = new URL(imageUrl);
-    const publicOrigin = new URL(config.publicUrl).origin;
-    if (url.origin !== publicOrigin) return null;
     const path = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
     return path || null;
   } catch {

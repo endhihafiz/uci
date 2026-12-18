@@ -8,8 +8,8 @@ import {
 // Simpan baris foto baru. Sementara hanya admin yang bisa mengunggah,
 // jadi insert juga lewat sini (bukan langsung dari browser) agar
 // pengunjung tidak bisa menambahkan kenangan sendiri.
-const R2_IMAGE = /^https:\/\/[a-z0-9-]+\.r2\.dev\/memories\//i;
-const R2_DISPLAY = /^https:\/\/[a-z0-9-]+\.r2\.dev\/memories\/\d{4}\/display\/[0-9a-f-]{36}\.webp$/i;
+const R2_IMAGE = /^https:\/\/(?:[a-z0-9-]+\.r2\.dev|media\.hapis\.app)\/memories\//i;
+const R2_DISPLAY = /^https:\/\/(?:[a-z0-9-]+\.r2\.dev|media\.hapis\.app)\/memories\/\d{4}\/display\/[0-9a-f-]{36}\.webp$/i;
 
 export async function POST(request: NextRequest) {
   if (!hasSameOrigin(request)) {

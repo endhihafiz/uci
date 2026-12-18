@@ -26,6 +26,17 @@ const nextConfig: NextConfig = {
         hostname: "**.r2.dev",
         pathname: "/memory-videos/**",
       },
+      {
+        // Domain sendiri untuk bucket R2 yang sama.
+        protocol: "https",
+        hostname: "media.hapis.app",
+        pathname: "/memories/**",
+      },
+      {
+        protocol: "https",
+        hostname: "media.hapis.app",
+        pathname: "/memory-videos/**",
+      },
     ],
   },
 };

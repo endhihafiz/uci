@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
-import { getR2Config } from "@/lib/r2-server";
+import { getR2Config, isR2PublicUrl } from "@/lib/r2-server";
 
 // File asli (foto layar penuh dan video), diteruskan lewat domain
 // sendiri. Alasan: sebagian jaringan/browser (mis. jaringan kantor di
@@ -15,8 +15,7 @@ function isAllowedFileUrl(imageUrl: string) {
   try {
     const url = new URL(imageUrl);
     if (url.protocol !== "https:") return false;
-    const config = getR2Config();
-    if (config && url.origin === new URL(config.publicUrl).origin) return true;
+    if (isR2PublicUrl(getR2Config(), imageUrl)) return true;
     return (
       url.hostname.endsWith(".supabase.co") &&
       url.pathname.startsWith("/storage/v1/object/public/")
