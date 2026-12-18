@@ -3316,7 +3316,11 @@ export function MemoryGallery() {
       }
 
       if (failures.length) {
-        toast.error(`Sebagian foto gagal diunggah: ${failures.join(" · ")}`);
+        toast.error(
+          files.length === 1
+            ? `Foto gagal diunggah: ${failures.join(" · ")}`
+            : `Sebagian foto gagal diunggah: ${failures.join(" · ")}`,
+        );
         setFiles(failedFiles);
       } else {
         toast.success(`${files.length} foto berhasil ditambahkan.`);

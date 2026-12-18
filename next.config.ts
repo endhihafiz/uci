@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https://media.hapis.app https://*.r2.dev https://*.supabase.co https://*.roblox.com https://*.rbxcdn.com",
               "media-src 'self' blob: https://media.hapis.app https://*.r2.dev https://*.supabase.co",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://media.hapis.app https://*.r2.dev",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://media.hapis.app https://*.r2.dev https://*.r2.cloudflarestorage.com",
               "font-src 'self' data:",
               "frame-ancestors 'none'",
               "base-uri 'self'",
