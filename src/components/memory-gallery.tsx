@@ -728,7 +728,7 @@ function getLikeSyncEntry(
 // (ghost tak terlihat) agar tata letak tidak bergeser selama animasi.
 // Teks asli tetap terbaca pembaca layar lewat aria-label.
 const COVER_TITLE_SEGMENTS = [
-  { text: "Buku kenangan ", highlight: false },
+  { text: "Buku galeri ", highlight: false },
   { text: "uciii & hapiss", highlight: true },
 ] as const;
 const COVER_TITLE_TEXT = COVER_TITLE_SEGMENTS.map((s) => s.text).join("");
