@@ -1449,7 +1449,7 @@ function MemoryLightbox({
             <X size={20} />
           </button>
         </div>
-        <div className="detail-scroll" ref={scrollRef}>
+        <div className="detail-scroll" data-lenis-prevent ref={scrollRef}>
           <div
             aria-label={
               memory.media_type === "video"
@@ -3274,7 +3274,7 @@ export function MemoryGallery() {
 
   return (
     <>
-      <GsapCoverFx />
+      <GsapCoverFx locked={selected !== null || showPhotoUpload || showAdminDialog} />
       <GsapFeedFx feedKey={memories.length} ready={!loading} />
       <header className="book-header">
         <a className="book-wordmark" href="#atas">
@@ -3487,6 +3487,74 @@ export function MemoryGallery() {
         </div>
       </div>
 
+      {/* Panggung scroll: kata besar menyala + strip polaroid meluncur
+          horizontal mengikuti guliran (pinned scrub ala contoh GSAP). */}
+      <section aria-label="Hapis dan Uci" className="scroll-showcase">
+        <div className="showcase-pin">
+          <p className="showcase-eyebrow">dua teman main, satu buku</p>
+          <h2 aria-label="Hapis dan Uci" className="showcase-word">
+            {"Hapis ✿ Uci".split("").map((char, index) => (
+              <span aria-hidden="true" className="showcase-letter" key={index}>
+                {char === " " ? "\u00A0" : char}
+              </span>
+            ))}
+          </h2>
+          <div className="showcase-strip" aria-hidden={coverPool.length === 0}>
+            <div className="showcase-track">
+              {coverPool.slice(0, 8).map((memory, index) => (
+                <button
+                  aria-label={`Buka foto: ${memory.title}`}
+                  className="showcase-card"
+                  key={memory.id}
+                  onClick={() => setSelected(memory)}
+                  style={{ rotate: `${index % 2 ? 2.4 : -2.4}deg` }}
+                  type="button"
+                >
+                  <span aria-hidden="true" className="tape" />
+                  <span className="showcase-card-media">
+                    <Image
+                      alt={memory.title}
+                      fill
+                      loading="lazy"
+                      sizes="(max-width: 620px) 52vw, 260px"
+                      src={displayImageUrl(memory)}
+                    />
+                  </span>
+                  <span className="showcase-card-caption">{memory.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="book-stats">
+            <span className="book-stat">
+              <strong data-count={memories.length}>{memories.length}</strong>
+              <small>kenangan</small>
+            </span>
+            <span className="book-stat">
+              <strong
+                data-count={
+                  memories.filter((m) => m.media_type === "image").length
+                }
+              >
+                {memories.filter((m) => m.media_type === "image").length}
+              </strong>
+              <small>foto</small>
+            </span>
+            <span className="book-stat">
+              <strong
+                data-count={
+                  memories.filter((m) => m.media_type === "video").length
+                }
+              >
+                {memories.filter((m) => m.media_type === "video").length}
+              </strong>
+              <small>video</small>
+            </span>
+          </div>
+          <p className="showcase-hint">terus gulir, halamannya bergerak sendiri ↓</p>
+        </div>
+      </section>
+
       <div className="page-wrap">
 
       {adminMode && showPhotoUpload && (
@@ -3498,7 +3566,7 @@ export function MemoryGallery() {
           <section
             aria-labelledby="upload-title"
             aria-modal="true"
-            className="upload-dialog"
+            className="upload-dialog" data-lenis-prevent
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
@@ -3850,6 +3918,23 @@ export function MemoryGallery() {
         </div>
       </section>
 
+      <div aria-hidden="true" className="sticker-rows">
+        <div className="sticker-row sticker-row-a">
+          {["★", "foto dulu", "♥", "main bareng", "✿", "satu foto lagi", "♪", "jangan lupa senyum", "☾", "tempat bagus", "✦", "simpan di buku ini"].map(
+            (item, index) => (
+              <span className="sticker-chip" key={index}>{item}</span>
+            ),
+          )}
+        </div>
+        <div className="sticker-row sticker-row-b">
+          {["✿", "pose dulu", "★", "ketutup pohon", "♥", "salah pose", "✦", "foto gagal pun lucu", "♪", "mabar lagi", "☾", "buku makin tebal"].map(
+            (item, index) => (
+              <span className="sticker-chip" key={index}>{item}</span>
+            ),
+          )}
+        </div>
+      </div>
+
       <section
         aria-labelledby="tentang-title"
         className="tentang-section"
@@ -3893,7 +3978,7 @@ export function MemoryGallery() {
           <section
             aria-labelledby="admin-dialog-title"
             aria-modal="true"
-            className="admin-dialog"
+            className="admin-dialog" data-lenis-prevent
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
