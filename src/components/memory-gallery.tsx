@@ -28,6 +28,7 @@ import {
   getSupabaseBrowserClient,
 } from "@/lib/supabase/client";
 import type { Memory, MemoryComment } from "@/types/memory";
+import { GsapCoverFx, GsapFeedFx } from "@/components/gsap-scroll";
 
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -2243,7 +2244,6 @@ export function MemoryGallery() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
   const coverRef = useRef<HTMLElement | null>(null);
-  const revealObserverRef = useRef<IntersectionObserver | null>(null);
   const featuredMemory = memories[0];
   // Kolam rotasi sampul: foto saja (tanpa video), maksimal 12 terbaru.
   const coverPool = useMemo(
@@ -2795,91 +2795,6 @@ export function MemoryGallery() {
     [ensureLikeState, ensureCommentCount],
   );
 
-  // Parallax sampul boleh berjalan sejak awal (sampul selalu tampil).
-  // Nonaktif bila pengguna meminta pengurangan gerakan.
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const cover = coverRef.current;
-    if (!cover) return;
-    let raf = 0;
-    const updateParallax = () => {
-      raf = 0;
-      const rect = cover.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
-      const scrolled = Math.min(Math.max(-rect.top, 0), 560);
-      cover.style.setProperty("--px-copy", `${(-scrolled * 0.03).toFixed(1)}px`);
-      cover.style.setProperty("--px-pol", `${(scrolled * 0.04).toFixed(1)}px`);
-      cover.style.setProperty("--px-tape", `${(-scrolled * 0.02).toFixed(1)}px`);
-    };
-    const onScroll = () => {
-      if (!raf) raf = window.requestAnimationFrame(updateParallax);
-    };
-    updateParallax();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, []);
-
-  // Kemunculan kartu/catatan (reveal) baru dipersenjatai SETELAH data
-  // pertama selesai dimuat. Selama memuat, observer belum dibuat dan
-  // kelas .motion-ready belum dipasang, jadi animasi masuk tidak pernah
-  // terpicu oleh tata letak sementara yang masih pendek — catatan baru
-  // beranimasi ketika pengguna benar-benar menggulir sampai ke sana.
-  // Sepenuhnya nonaktif bila pengguna meminta pengurangan gerakan atau
-  // IntersectionObserver tidak tersedia — konten tampil apa adanya.
-  useEffect(() => {
-    if (loading) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!("IntersectionObserver" in window)) return;
-
-    document.documentElement.classList.add("motion-ready");
-
-    if (!revealObserverRef.current) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("is-revealed");
-              observer.unobserve(entry.target);
-            }
-          }
-        },
-        { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
-      );
-      revealObserverRef.current = observer;
-    }
-
-    const observer = revealObserverRef.current;
-    document
-      .querySelectorAll<HTMLElement>(".reveal:not(.is-revealed)")
-      .forEach((element) => observer.observe(element));
-  }, [loading]);
-
-  // Bersihkan observer kemunculan saat komponen dilepas.
-  useEffect(() => {
-    return () => {
-      revealObserverRef.current?.disconnect();
-      revealObserverRef.current = null;
-      document.documentElement.classList.remove("motion-ready");
-    };
-  }, []);
-
-  // Kartu dirender setelah data tiba; pindai ulang elemen .reveal baru
-  // setiap kali daftar kenangan berubah.
-  useEffect(() => {
-    const observer = revealObserverRef.current;
-    if (!observer) return;
-    document
-      .querySelectorAll<HTMLElement>(".reveal:not(.is-revealed)")
-      .forEach((element) => observer.observe(element));
-  }, [loading, memories]);
-
   const moveLightbox = useCallback(
     (direction: -1 | 1) => {
       const index = memories.findIndex((memory) => memory.id === selected?.id);
@@ -3359,6 +3274,8 @@ export function MemoryGallery() {
 
   return (
     <>
+      <GsapCoverFx />
+      <GsapFeedFx feedKey={memories.length} ready={!loading} />
       <header className="book-header">
         <a className="book-wordmark" href="#atas">
           <svg aria-hidden="true" className="book-logo" viewBox="0 0 64 64">
@@ -3500,6 +3417,12 @@ export function MemoryGallery() {
         id="atas"
         ref={coverRef}
       >
+        <span aria-hidden="true" className="cover-doodle doodle-star">★</span>
+        <span aria-hidden="true" className="cover-doodle doodle-heart">♥</span>
+        <span aria-hidden="true" className="cover-doodle doodle-flower">✿</span>
+        <span aria-hidden="true" className="cover-doodle doodle-spark">✦</span>
+        <span aria-hidden="true" className="cover-doodle doodle-moon">☾</span>
+        <span aria-hidden="true" className="cover-doodle doodle-note">♪</span>
         <div className="book-cover-inner">
           <div className="book-cover-copy">
             <ScrambleCoverTitle />
@@ -3552,6 +3475,17 @@ export function MemoryGallery() {
           </div>
         </div>
       </section>
+
+      <div aria-hidden="true" className="scroll-marquee">
+        <div className="scroll-marquee-track">
+          {[0, 1].map((copy) => (
+            <span className="scroll-marquee-chunk" key={copy}>
+              foto dulu ✿ main bareng ✿ jangan lupa senyum ✿ tempat bagus
+              berhenti dulu ✿ satu foto lagi ✿ simpan di buku ini ✿{" "}
+            </span>
+          ))}
+        </div>
+      </div>
 
       <div className="page-wrap">
 

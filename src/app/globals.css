@@ -33,12 +33,14 @@
 
 html {
   min-height: 100%;
+  overflow-x: clip;
   background: var(--paper);
   scroll-behavior: smooth;
 }
 
 body {
   min-height: 100vh;
+  overflow-x: clip;
   margin: 0;
   background-color: var(--paper);
   background-image:
@@ -682,6 +684,162 @@ button:disabled {
     opacity: 1;
     rotate: 0deg;
     translate: 0 0;
+  }
+}
+
+
+/* ---------- Animasi scroll GSAP ----------
+   Stiker sampul, marquee, dan pita progres. Kartu yang belum
+   beranimasi disembunyikan hanya bila JS memasang .gsap-armed;
+   tanpa JS / GSAP gagal, semua konten tampil apa adanya. */
+
+.scroll-progress {
+  position: fixed;
+  z-index: 55;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, var(--rose), var(--gold), var(--accent));
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.book-cover {
+  position: relative;
+  overflow: hidden;
+}
+
+.cover-doodle {
+  position: absolute;
+  z-index: 0;
+  font-size: clamp(20px, 3.4vw, 34px);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.doodle-star { top: 9%; left: 4%; color: var(--gold); }
+.doodle-heart { top: 16%; right: 6%; color: var(--rose); }
+.doodle-flower { bottom: 14%; left: 7%; color: #d98a68; }
+.doodle-spark { top: 6%; left: 46%; color: var(--accent); }
+.doodle-moon { bottom: 8%; right: 12%; color: #8a7bb8; }
+.doodle-note { top: 42%; left: 2.5%; color: #7d9b76; }
+
+.book-cover-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.scroll-marquee {
+  overflow: hidden;
+  border-top: 2px dashed rgba(243, 231, 211, 0.35);
+  border-bottom: 2px dashed rgba(243, 231, 211, 0.35);
+  background: var(--dark);
+  color: var(--cream);
+  padding: 9px 0;
+  transform: rotate(-1.2deg) scale(1.02);
+}
+
+.scroll-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.scroll-marquee-chunk {
+  font-family: var(--font-hand-family);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  padding-right: 12px;
+}
+
+.gsap-armed .reveal:not(.gsap-done) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gsap-armed .reveal:not(.gsap-done) {
+    opacity: 1;
+  }
+
+  .scroll-progress {
+    display: none;
+  }
+}
+
+
+/* ---------- Tata letak panggung scroll ----------
+   Sampul memenuhi layar pertama seperti halaman pembuka buku,
+   judul bulan menempel selama bulannya digulir, dan marquee
+   menimpa sambungan sampul ke galeri. */
+
+.book-cover {
+  display: grid;
+  align-items: center;
+  min-height: calc(100svh - 57px);
+}
+
+.cover-title {
+  font-size: clamp(62px, 9.5vw, 108px);
+}
+
+.scroll-marquee {
+  position: relative;
+  z-index: 3;
+  margin-top: -14px;
+  margin-bottom: 6px;
+}
+
+.album-heading {
+  justify-content: center;
+  text-align: center;
+  padding-top: 26px;
+}
+
+.album-heading h2 {
+  font-size: clamp(46px, 7vw, 64px);
+}
+
+.album-heading p {
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+.feed-month {
+  position: relative;
+  margin-top: 54px;
+}
+
+.feed-month-title {
+  position: sticky;
+  z-index: 5;
+  top: 62px;
+  padding: 6px 0;
+}
+
+.feed-month-title > span {
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  border-radius: 999px;
+  padding: 2px 16px 4px 6px;
+  backdrop-filter: blur(3px);
+}
+
+.catatan-section,
+.tentang-section {
+  position: relative;
+}
+
+@media (max-width: 760px) {
+  .book-cover {
+    min-height: calc(100svh - 53px);
+  }
+
+  .feed-month-title {
+    top: 56px;
   }
 }
 
