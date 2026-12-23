@@ -822,7 +822,7 @@ button:disabled {
 }
 
 .feed-month-title > span {
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  background: var(--paper);
   border-radius: 999px;
   padding: 2px 16px 4px 6px;
   backdrop-filter: blur(3px);
