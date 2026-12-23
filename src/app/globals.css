@@ -649,8 +649,8 @@ button:disabled {
    Lapisan sampul melayang dengan laju berbeda saat halaman digulir
    (variabel --px-* diisi JavaScript lewat properti `translate`, terpisah
    dari `transform` agar tidak mengganggu rotasi dan hover yang ada).
-   Keadaan awal kartu (.reveal) hanya disembunyikan bila JavaScript
-   menambahkan kelas .motion-ready; tanpa JS semua tampil normal. */
+   Kartu galeri (.reveal) tampil langsung seperti semula, tidak
+   disembunyikan menunggu animasi kemunculan. */
 
 .book-cover-copy {
   translate: 0 var(--px-copy, 0px);
@@ -664,14 +664,8 @@ button:disabled {
   translate: 0 var(--px-tape, 0px);
 }
 
-.motion-ready .reveal {
-  opacity: 0;
-}
-
-.motion-ready .reveal.is-revealed {
-  animation: reveal-in 620ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  animation-delay: var(--reveal-delay, 0ms);
-}
+/* Galeri seperti semula: kartu langsung terlihat saat masuk layar,
+   tanpa keadaan awal tersembunyi dan tanpa animasi reveal. */
 
 @keyframes reveal-in {
   from {
@@ -689,9 +683,9 @@ button:disabled {
 
 
 /* ---------- Animasi scroll GSAP ----------
-   Stiker sampul, marquee, dan pita progres. Kartu yang belum
-   beranimasi disembunyikan hanya bila JS memasang .gsap-armed;
-   tanpa JS / GSAP gagal, semua konten tampil apa adanya. */
+   Stiker sampul, marquee, dan pita progres. Galeri tidak ikut
+   disembunyikan: kartu tampil langsung seperti semula, dengan
+   atau tanpa JS/GSAP. */
 
 .scroll-progress {
   position: fixed;
@@ -757,14 +751,7 @@ button:disabled {
   padding-right: 12px;
 }
 
-.gsap-armed .reveal:not(.gsap-done) {
-  opacity: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .gsap-armed .reveal:not(.gsap-done) {
-    opacity: 1;
-  }
 
   .scroll-progress {
     display: none;

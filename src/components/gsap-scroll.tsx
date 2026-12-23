@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 // Animasi scroll GSAP v2 untuk buku galeri: smooth scroll Lenis,
 // sampul berparallax berlapis, panggung pinned "Hapis ✿ Uci" dengan
-// strip polaroid meluncur horizontal, kartu menempel satu-satu,
+// strip polaroid meluncur horizontal, galeri tampil langsung,
 // baris stiker bergeser berlawanan arah, dan pita progres di atas.
 //
 // Kenapa v1 terasa kurang smooth: scroll-nya native tanpa peredam
@@ -19,8 +19,7 @@ import { useEffect, useRef } from "react";
 // GSAP + Lenis dimuat sebagai dependensi npm yang dibundle bersama
 // situs (bukan CDN luar), jadi tidak ada permintaan jaringan
 // tambahan dan CSP tidak perlu dilonggarkan. Bila gagal dimuat,
-// halaman kembali ke kemunculan kartu bawaan IntersectionObserver
-// dan semua konten tetap terbaca.
+// semua konten tetap terbaca dan galeri tampil apa adanya.
 
 type GsapBundle = {
   gsap: typeof import("gsap").gsap;
@@ -52,28 +51,14 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Cadangan bila GSAP tidak termuat: kemunculan kartu cara lama.
-function armFallbackReveal(): () => void {
-  if (!("IntersectionObserver" in window)) return () => undefined;
-  document.documentElement.classList.add("motion-ready");
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-revealed");
-          observer.unobserve(entry.target);
-        }
-      }
-    },
-    { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
-  );
-  document
-    .querySelectorAll<HTMLElement>(".reveal:not(.is-revealed)")
-    .forEach((element) => observer.observe(element));
-  return () => {
-    observer.disconnect();
-    document.documentElement.classList.remove("motion-ready");
-  };
+// Galeri tampil langsung seperti semula (permintaan Endhito
+// 2026-12-23: "bagian galerinya munculnya jadi lama, kayanya
+// bagian galerinya seperti semula aja"). Kartu polaroid TIDAK
+// disembunyikan menunggu animasi reveal, tidak ada stagger, dan
+// tidak ada parallax per foto di dalam kartu. Bila GSAP gagal
+// dimuat pun galeri tetap tampil apa adanya.
+function ensureGalleryVisible(): void {
+  document.documentElement.classList.remove("gsap-armed", "motion-ready");
 }
 
 // Efek yang tidak bergantung data: Lenis, sampul, marquee, stiker,
@@ -395,9 +380,10 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
   return <div aria-hidden="true" className="scroll-progress" />;
 }
 
-// Efek feed + panggung: dipasang setelah data pertama tiba (ready),
-// dipindai ulang bila jumlah kenangan berubah (mis. habis unggah).
-// Kartu yang sudah beranimasi ditandai .gsap-done, tidak diulang.
+// Efek panggung + stiker + judul catatan/tentang: dipasang setelah
+// data pertama tiba (ready), dipindai ulang bila jumlah kenangan
+// berubah (mis. habis unggah). Galeri sendiri tampil langsung
+// seperti semula, tanpa animasi kemunculan.
 export function GsapFeedFx({
   ready,
   feedKey,
@@ -410,9 +396,8 @@ export function GsapFeedFx({
     let cancelled = false;
     let cleanup: (() => void) | undefined;
 
-    // Sembunyikan kartu yang belum beranimasi sejak awal agar tidak
-    // berkedip tampil lalu melompat; kelas dilepas bila GSAP gagal.
-    document.documentElement.classList.add("gsap-armed");
+    // Galeri tidak disembunyikan: kartu tampil segera seperti semula.
+    ensureGalleryVisible();
 
     loadGsap()
       .then(({ gsap, ScrollTrigger, SplitText }) => {
@@ -543,7 +528,7 @@ export function GsapFeedFx({
           // Judul bagian: hurufnya melompat masuk bergiliran.
           gsap.utils
             .toArray<HTMLElement>(
-              ".album-heading h2, .catatan-section h2, .tentang-section h2",
+              ".catatan-section h2, .tentang-section h2",
             )
             .forEach((heading) => {
               if (heading.dataset.gsapSplit) return;
@@ -565,110 +550,16 @@ export function GsapFeedFx({
               });
             });
 
-          // Judul bulan: huruf tulisan tangan menari masuk.
-          gsap.utils
-            .toArray<HTMLElement>(".feed-month-title > span")
-            .forEach((label) => {
-              if (label.dataset.gsapSplit) return;
-              label.dataset.gsapSplit = "1";
-              const split = new SplitText(label, { type: "chars" });
-              gsap.from(split.chars, {
-                y: 32,
-                opacity: 0,
-                rotation: () => gsap.utils.random(-18, 18),
-                duration: 0.55,
-                stagger: 0.04,
-                ease: "back.out(2.1)",
-                clearProps: "transform,opacity",
-                scrollTrigger: {
-                  trigger: label,
-                  start: "top 92%",
-                  once: true,
-                },
-              });
-            });
+          // Judul bulan tampil langsung seperti semula, tanpa
+          // SplitText yang menahan kemunculannya.
 
-          // Kartu polaroid & catatan tempel: masuk lebih berani dari
-          // bawah dan samping, miring, lalu menempel lurus membal.
-          const fresh = gsap.utils.toArray<HTMLElement>(
-            ".reveal:not(.gsap-done)",
-          );
-          if (fresh.length) {
-            ScrollTrigger.batch(fresh, {
-              start: "top 96%",
-              once: true,
-              onEnter: (batch) => {
-                batch.forEach((element) => {
-                  (element as HTMLElement).style.transition = "none";
-                });
-                gsap.from(batch, {
-                  x: (index: number) => (index % 2 ? 70 : -70),
-                  y: 96,
-                  opacity: 0,
-                  scale: 0.9,
-                  rotation: (index: number) =>
-                    index % 2 ? "+=8" : "-=8",
-                  duration: 0.95,
-                  stagger: 0.12,
-                  ease: "back.out(1.45)",
-                  overwrite: true,
-                  clearProps: "transform,opacity",
-                  onComplete: () => {
-                    batch.forEach((element) => {
-                      const el = element as HTMLElement;
-                      el.classList.add("gsap-done");
-                      el.style.removeProperty("transition");
-                    });
-                  },
-                });
-                const tapes = batch
-                  .map((element) =>
-                    (element as HTMLElement).querySelector(".tape"),
-                  )
-                  .filter(Boolean);
-                if (tapes.length) {
-                  gsap.fromTo(
-                    tapes,
-                    { scaleX: 0.3, opacity: 0.3, rotation: -14 },
-                    {
-                      scaleX: 1,
-                      opacity: 1,
-                      rotation: 0,
-                      duration: 0.6,
-                      stagger: 0.12,
-                      delay: 0.22,
-                      ease: "back.out(2.4)",
-                      clearProps: "scale,opacity,rotation",
-                    },
-                  );
-                }
-              },
-            });
-          }
-
-          // Parallax di dalam foto kartu lebih terasa: gambar
-          // bergeser berlawanan arah guliran di dalam bingkainya.
-          gsap.utils
-            .toArray<HTMLElement>(".polaroid-media > img")
-            .forEach((img) => {
-              if (img.dataset.gsapParallax) return;
-              img.dataset.gsapParallax = "1";
-              gsap.fromTo(
-                img,
-                { yPercent: -7, scale: 1.16 },
-                {
-                  yPercent: 7,
-                  scale: 1.16,
-                  ease: "none",
-                  scrollTrigger: {
-                    trigger: img.closest(".polaroid") ?? img,
-                    start: "top bottom",
-                    end: "bottom top",
-                    scrub: 1.1,
-                  },
-                },
-              );
-            });
+          // Kartu polaroid galeri & catatan tempel tampil segera
+          // seperti semula: tanpa reveal GSAP, tanpa stagger, tanpa
+          // parallax foto di dalam kartu. Inilah perbaikan keluhan
+          // "galerinya munculnya jadi lama" — sebelumnya semua kartu
+          // disembunyikan (opacity 0) lalu dimunculkan bergiliran
+          // 0,95 dtk + jeda 0,12 dtk per kartu, sehingga kartu yang
+          // sudah di layar pun kosong ±1-2 detik.
 
           // Catatan tempel & tentang: paragraf masuk bergiliran.
           gsap.from(".tentang-section p", {
@@ -689,8 +580,7 @@ export function GsapFeedFx({
       })
       .catch(() => {
         if (cancelled) return;
-        document.documentElement.classList.remove("gsap-armed");
-        cleanup = armFallbackReveal();
+        ensureGalleryVisible();
       });
 
     return () => {
