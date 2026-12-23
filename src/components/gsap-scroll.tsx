@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Animasi scroll GSAP v2 untuk buku galeri: smooth scroll Lenis,
 // sampul berparallax berlapis, panggung pinned "Hapis ✿ Uci" dengan
@@ -51,6 +51,10 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+// Lenis yang sedang aktif, dipakai tombol kembali-ke-atas supaya
+// meluncurnya memakai penghalus yang sama dengan scroll halaman.
+let activeLenis: import("lenis").default | null = null;
+
 // Galeri tampil langsung seperti semula (permintaan Endhito
 // 2026-12-23: "bagian galerinya munculnya jadi lama, kayanya
 // bagian galerinya seperti semula aja"). Kartu polaroid TIDAK
@@ -97,6 +101,7 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
           syncTouch: false,
         });
         lenisRef.current = lenis;
+        activeLenis = lenis;
         if (lockedRef.current) lenis.stop();
         lenis.on("scroll", ScrollTrigger.update);
         const tick = (time: number) => lenis.raf(time * 1000);
@@ -349,6 +354,7 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
           gsap.ticker.remove(tick);
           lenis.destroy();
           lenisRef.current = null;
+          if (activeLenis === lenis) activeLenis = null;
           ctx.revert();
         };
         // Tata letak bisa berubah saat foto sampul tiba.
@@ -639,4 +645,231 @@ export function GsapFeedFx({
   }, [ready, feedKey]);
 
   return null;
+}
+
+// ------------------------------------------------------------------
+// Efek pointer dari daftar "10 nama efek" (2026-12-24): magnetic
+// button, spotlight card, custom cursor, back to top. Ditulis
+// ringan dengan spring requestAnimationFrame, tanpa dependensi
+// baru, dan hanya untuk penunjuk presisi (mouse/trackpad) kecuali
+// back-to-top yang juga bekerja dengan sentuhan. Galeri TIDAK
+// disentuh: kartu polaroid tetap tampil langsung seperti semula,
+// spotlight hanya di permukaan terbatas (statistik, catatan
+// tempel, polaroid sampul) supaya feed tidak berat lagi.
+// ------------------------------------------------------------------
+
+type MagneticTarget = {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  tx: number;
+  ty: number;
+};
+
+export function PointerFx({ locked }: { locked: boolean }) {
+  const cursorRef = useRef<HTMLSpanElement | null>(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const showRef = useRef(false);
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+
+  // Tombol kembali ke atas: muncul setelah gulir cukup jauh.
+  useEffect(() => {
+    const onScroll = () => {
+      const show = window.scrollY > Math.max(900, window.innerHeight * 1.2);
+      if (show !== showRef.current) {
+        showRef.current = show;
+        setShowBackToTop(show);
+      }
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const backToTop = () => {
+    if (activeLenis && !prefersReducedMotion()) {
+      activeLenis.scrollTo(0, { duration: 1.5 });
+    } else {
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    }
+  };
+
+  // Magnetic button + spotlight card + custom cursor bintang.
+  useEffect(() => {
+    const finePointer = window.matchMedia(
+      "(hover: hover) and (pointer: fine)",
+    ).matches;
+    if (!finePointer || prefersReducedMotion()) return;
+
+    const targets: MagneticTarget[] = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".add-memory-button, .cover-cta",
+      ),
+    ).map((el) => ({ el, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 }));
+
+    let pointerX = -100;
+    let pointerY = -100;
+    let cursorX = -100;
+    let cursorY = -100;
+    let cursorSeen = false;
+    let lastSurface: HTMLElement | null = null;
+    let raf = 0;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" && event.pointerType !== "pen") {
+        return;
+      }
+      pointerX = event.clientX;
+      pointerY = event.clientY;
+      if (!cursorSeen) {
+        cursorSeen = true;
+        cursorX = pointerX;
+        cursorY = pointerY;
+        cursorRef.current?.classList.add("is-visible");
+      }
+
+      // Magnetic: tombol tertarik halus saat kursor mendekat.
+      // Memakai properti CSS `translate` terpisah dari `transform`
+      // supaya tidak bertabrakan dengan denyut scale GSAP dan
+      // rotate bawaan tombol.
+      for (const target of targets) {
+        const rect = target.el.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2 - target.x;
+        const centerY = rect.top + rect.height / 2 - target.y;
+        const dx = pointerX - centerX;
+        const dy = pointerY - centerY;
+        const reach = Math.max(rect.width, rect.height) / 2 + 72;
+        if (Math.hypot(dx, dy) < reach) {
+          target.tx = Math.max(-14, Math.min(14, dx * 0.32));
+          target.ty = Math.max(-10, Math.min(10, dy * 0.32));
+        } else {
+          target.tx = 0;
+          target.ty = 0;
+        }
+      }
+
+      // Spotlight: cahaya lembut mengikuti kursor, hanya di
+      // permukaan terbatas — bukan kartu galeri.
+      const surface = (event.target as HTMLElement).closest<HTMLElement>(
+        ".book-stats, .sticky-note, .cover-polaroid",
+      );
+      if (surface !== lastSurface) {
+        lastSurface?.classList.remove("is-spotlit");
+        lastSurface = surface;
+      }
+      if (surface) {
+        surface.classList.add("is-spotlit");
+        const rect = surface.getBoundingClientRect();
+        surface.classList.add("spotlight-surface");
+        surface.style.setProperty(
+          "--spot-x",
+          `${((pointerX - rect.left) / rect.width) * 100}%`,
+        );
+        surface.style.setProperty(
+          "--spot-y",
+          `${((pointerY - rect.top) / rect.height) * 100}%`,
+        );
+      }
+
+      // Kursor bintang membesar jadi hati di atas elemen klik.
+      const clickable = (event.target as HTMLElement).closest(
+        "a, button, input, textarea, select, label, [role='button']",
+      );
+      const cursor = cursorRef.current;
+      if (cursor) {
+        cursor.classList.toggle("is-clickable", Boolean(clickable));
+        cursor.textContent = clickable ? "♥" : "★";
+      }
+    };
+
+    const onPointerLeaveWindow = () => {
+      cursorSeen = false;
+      cursorRef.current?.classList.remove("is-visible");
+      for (const target of targets) {
+        target.tx = 0;
+        target.ty = 0;
+      }
+    };
+
+    const tick = () => {
+      // Spring magnetic: mengejar target dengan sedikit pantulan.
+      for (const target of targets) {
+        target.vx = (target.vx + (target.tx - target.x) * 0.14) * 0.72;
+        target.vy = (target.vy + (target.ty - target.y) * 0.14) * 0.72;
+        target.x += target.vx;
+        target.y += target.vy;
+        if (
+          Math.abs(target.x) > 0.05 ||
+          Math.abs(target.y) > 0.05 ||
+          target.tx !== 0 ||
+          target.ty !== 0
+        ) {
+          target.el.style.translate = `${target.x.toFixed(2)}px ${target.y.toFixed(2)}px`;
+        } else if (target.el.style.translate) {
+          target.el.style.translate = "";
+        }
+      }
+      // Bintang pendamping kursor: mengikuti dengan jeda lembut,
+      // kursor bawaan tetap terlihat (tidak diganti total).
+      const cursor = cursorRef.current;
+      if (cursor && cursorSeen) {
+        cursorX += (pointerX - cursorX) * 0.22;
+        cursorY += (pointerY - cursorY) * 0.22;
+        const tilt = Math.max(
+          -28,
+          Math.min(28, (pointerX - cursorX) * 0.7),
+        );
+        cursor.style.transform = `translate3d(${cursorX + 16}px, ${cursorY + 18}px, 0) rotate(${tilt}deg)`;
+        cursor.classList.toggle("is-hidden", lockedRef.current);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    document.addEventListener("pointermove", onPointerMove, {
+      passive: true,
+    });
+    document.documentElement.addEventListener(
+      "pointerleave",
+      onPointerLeaveWindow,
+    );
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointermove", onPointerMove);
+      document.documentElement.removeEventListener(
+        "pointerleave",
+        onPointerLeaveWindow,
+      );
+      for (const target of targets) target.el.style.translate = "";
+    };
+  }, []);
+
+  return (
+    <>
+      <span aria-hidden="true" className="cursor-star" ref={cursorRef}>
+        ★
+      </span>
+      <button
+        aria-hidden={!showBackToTop || locked}
+        aria-label="Kembali ke atas"
+        className={`back-to-top${showBackToTop && !locked ? " is-visible" : ""}`}
+        onClick={backToTop}
+        tabIndex={showBackToTop && !locked ? 0 : -1}
+        type="button"
+      >
+        <span aria-hidden="true" className="back-to-top-star">
+          ★
+        </span>
+        <span aria-hidden="true" className="back-to-top-arrow">
+          ↑
+        </span>
+      </button>
+    </>
+  );
 }

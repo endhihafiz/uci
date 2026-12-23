@@ -28,7 +28,11 @@ import {
   getSupabaseBrowserClient,
 } from "@/lib/supabase/client";
 import type { Memory, MemoryComment } from "@/types/memory";
-import { GsapCoverFx, GsapFeedFx } from "@/components/gsap-scroll";
+import {
+  GsapCoverFx,
+  GsapFeedFx,
+  PointerFx,
+} from "@/components/gsap-scroll";
 
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -3276,6 +3280,7 @@ export function MemoryGallery() {
     <>
       <GsapCoverFx locked={selected !== null || showPhotoUpload || showAdminDialog} />
       <GsapFeedFx feedKey={memories.length} ready={!loading} />
+      <PointerFx locked={selected !== null || showPhotoUpload || showAdminDialog} />
       <header className="book-header">
         <a className="book-wordmark" href="#atas">
           <svg aria-hidden="true" className="book-logo" viewBox="0 0 64 64">

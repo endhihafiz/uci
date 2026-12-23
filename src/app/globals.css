@@ -2992,3 +2992,138 @@ html.lenis, html.lenis body { height: auto; }
   .book-stats { gap: 26px; }
   .sticker-chip { font-size: 20px; }
 }
+
+/* ---------- Efek pointer: magnetic, spotlight, cursor, back-to-top ----------
+   Dari daftar "10 nama efek" (2026-12-24). Magnetic memakai properti
+   translate terpisah (diatur JS), jadi tidak ada CSS khusus selain
+   memastikan tombol tetap di atas konten saat tertarik. */
+.add-memory-button,
+.cover-cta {
+  position: relative;
+  z-index: 1;
+  will-change: translate;
+}
+
+/* Spotlight card: cahaya lembut mengikuti kursor. Hanya permukaan
+   terbatas (statistik, catatan tempel, polaroid sampul) — kartu
+   galeri sengaja tidak dipasangi supaya feed tetap ringan dan
+   tampil langsung seperti semula. */
+.spotlight-surface {
+  position: relative;
+}
+.spotlight-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 214, 130, 0.42),
+    rgba(255, 214, 130, 0.12) 45%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+.book-stats.spotlight-surface > *,
+.sticky-note.spotlight-surface > :not(.tape) {
+  position: relative;
+  z-index: 1;
+}
+/* Kelas is-spotlit dipasang JS hanya untuk penunjuk presisi,
+   jadi tidak bergantung media query hover perangkat. */
+.spotlight-surface.is-spotlit::after {
+  opacity: 1;
+}
+
+/* Custom cursor: bintang kecil pendamping kursor bawaan (kursor
+   asli tidak disembunyikan), membesar jadi hati di elemen klik.
+   Hanya penunjuk presisi; JS juga menggerbanginya. */
+.cursor-star {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 95;
+  color: var(--gold);
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(69, 49, 36, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, font-size 180ms ease, color 180ms ease;
+  will-change: transform;
+}
+.cursor-star.is-visible {
+  opacity: 1;
+}
+.cursor-star.is-clickable {
+  color: var(--rose);
+  font-size: 23px;
+}
+.cursor-star.is-hidden {
+  opacity: 0;
+}
+/* Di layar sentuh bintang tidak pernah dimunculkan JS (gerbang
+   penunjuk presisi + gerakan mouse), jadi tidak perlu media query
+   hover yang bisa salah membaca laptop layar sentuh. */
+
+/* Back to top: stiker bintang pojok kanan bawah, muncul setelah
+   gulir jauh, hilang di dekat atas dan saat dialog/lightbox buka. */
+.back-to-top {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: grid;
+  width: 54px;
+  height: 54px;
+  place-items: center;
+  border: 1.5px dashed rgba(90, 62, 40, 0.4);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 10px 24px rgba(69, 49, 36, 0.28);
+  color: var(--ink);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(18px) rotate(14deg) scale(0.8);
+  transition:
+    opacity 300ms ease,
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    visibility 300ms;
+}
+.back-to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) rotate(-5deg) scale(1);
+}
+.back-to-top:hover {
+  background: var(--note-yellow);
+}
+.back-to-top:active {
+  transform: scale(0.92) rotate(-5deg);
+}
+.back-to-top-arrow {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+.back-to-top-star {
+  position: absolute;
+  top: -7px;
+  right: -3px;
+  color: var(--gold);
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(69, 49, 36, 0.4);
+  transform: rotate(16deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-star {
+    display: none;
+  }
+  .spotlight-surface::after {
+    display: none;
+  }
+}
