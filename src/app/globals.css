@@ -683,22 +683,9 @@ button:disabled {
 
 
 /* ---------- Animasi scroll GSAP ----------
-   Stiker sampul, marquee, dan pita progres. Galeri tidak ikut
+   Stiker sampul dan marquee. Galeri tidak ikut
    disembunyikan: kartu tampil langsung seperti semula, dengan
    atau tanpa JS/GSAP. */
-
-.scroll-progress {
-  position: fixed;
-  z-index: 55;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  background: linear-gradient(90deg, var(--rose), var(--gold), var(--accent));
-  transform: scaleX(0);
-  transform-origin: left center;
-  pointer-events: none;
-}
 
 .book-cover {
   position: relative;
@@ -751,12 +738,7 @@ button:disabled {
   padding-right: 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
 
-  .scroll-progress {
-    display: none;
-  }
-}
 
 
 /* ---------- Tata letak panggung scroll ----------
@@ -778,7 +760,8 @@ button:disabled {
   position: relative;
   z-index: 3;
   margin-top: -14px;
-  margin-bottom: 6px;
+  margin-bottom: -16px;
+  box-shadow: 0 10px 24px rgba(69, 49, 36, 0.28);
 }
 
 .album-heading {
@@ -2795,22 +2778,49 @@ html.lenis, html.lenis body { height: auto; }
 .scroll-showcase {
   position: relative;
   overflow: hidden;
-  margin-top: 10px;
+  margin-top: 0;
+  background:
+    radial-gradient(420px 300px at 12% 18%, rgba(201, 93, 123, 0.20), transparent 70%),
+    radial-gradient(460px 320px at 88% 26%, rgba(217, 164, 65, 0.22), transparent 70%),
+    radial-gradient(520px 360px at 50% 92%, rgba(125, 155, 118, 0.20), transparent 70%),
+    var(--paper);
+  border-bottom: 2px dashed rgba(90, 62, 40, 0.22);
 }
+.showcase-doodle {
+  position: absolute;
+  z-index: 0;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 6px 14px rgba(69, 49, 36, 0.22);
+}
+.sd-star { top: 9%; left: 6%; font-size: clamp(34px, 7vw, 58px); color: var(--gold); }
+.sd-heart { top: 13%; right: 7%; font-size: clamp(30px, 6vw, 50px); color: var(--rose); }
+.sd-flower { top: 46%; left: 3%; font-size: clamp(28px, 5.5vw, 46px); color: #d98a68; }
+.sd-note { top: 42%; right: 4%; font-size: clamp(28px, 5.5vw, 46px); color: #7d9b76; }
+.sd-moon { bottom: 12%; left: 9%; font-size: clamp(26px, 5vw, 42px); color: #8a7bb8; }
+.sd-spark { bottom: 16%; right: 10%; font-size: clamp(26px, 5vw, 42px); color: var(--accent); }
 .showcase-pin {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 2.4vh, 22px);
+  gap: clamp(8px, 1.8vh, 18px);
   min-height: calc(100svh - 57px);
-  padding: 28px 0 34px;
+  padding: 34px 0 26px;
   text-align: center;
 }
+.showcase-pin > :not(.showcase-doodle) { position: relative; z-index: 1; }
 .showcase-eyebrow {
   margin: 0;
-  color: var(--accent);
-  font-size: 11px;
+  background: var(--note-yellow);
+  border: 1.5px dashed rgba(90, 62, 40, 0.35);
+  border-radius: 999px;
+  box-shadow: 0 6px 14px rgba(69, 49, 36, 0.16);
+  padding: 6px 16px;
+  color: var(--accent-strong);
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -2821,7 +2831,8 @@ html.lenis, html.lenis body { height: auto; }
   font-size: clamp(64px, 17vw, 168px);
   font-weight: 700;
   line-height: 0.95;
-  color: rgba(69, 49, 36, 0.16);
+  color: rgba(69, 49, 36, 0.58);
+  text-shadow: 0 4px 0 rgba(255, 253, 246, 0.65);
   transform: rotate(-1.6deg);
   white-space: nowrap;
 }
@@ -2874,6 +2885,11 @@ html.lenis, html.lenis body { height: auto; }
   display: flex;
   gap: clamp(22px, 7vw, 64px);
   align-items: flex-end;
+  background: rgba(255, 253, 246, 0.72);
+  border: 1.5px dashed rgba(90, 62, 40, 0.30);
+  border-radius: 26px;
+  box-shadow: 0 12px 26px rgba(69, 49, 36, 0.16);
+  padding: 12px clamp(20px, 6vw, 44px) 14px;
 }
 .book-stat { display: flex; flex-direction: column; align-items: center; }
 .book-stat strong {
@@ -2893,9 +2909,13 @@ html.lenis, html.lenis body { height: auto; }
 }
 .showcase-hint {
   margin: 0;
+  background: rgba(255, 253, 246, 0.66);
+  border-radius: 999px;
+  padding: 2px 18px 5px;
   font-family: var(--font-hand-family);
   font-size: 22px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink);
   transform: rotate(-1deg);
 }
 

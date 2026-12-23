@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 // Animasi scroll GSAP v2 untuk buku galeri: smooth scroll Lenis,
 // sampul berparallax berlapis, panggung pinned "Hapis ✿ Uci" dengan
 // strip polaroid meluncur horizontal, galeri tampil langsung,
-// baris stiker bergeser berlawanan arah, dan pita progres di atas.
+// baris stiker bergeser berlawanan arah.
 //
 // Kenapa v1 terasa kurang smooth: scroll-nya native tanpa peredam
 // dan scrub-nya kecil (0.6), jadi gerakan berhenti persis mengikuti
@@ -191,9 +191,9 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
             scrub: 1.1,
           } as const;
           gsap.to(".book-cover-inner", {
-            scale: 0.92,
-            rotation: -1.1,
-            opacity: 0.25,
+            scale: 0.96,
+            rotation: -0.6,
+            opacity: 0.62,
             ease: "none",
             scrollTrigger: coverScrub,
           });
@@ -301,21 +301,6 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
             },
           });
 
-          // --- Pita progres membaca buku di tepi atas. ---
-          gsap.fromTo(
-            ".scroll-progress",
-            { scaleX: 0 },
-            {
-              scaleX: 1,
-              ease: "none",
-              scrollTrigger: {
-                start: 0,
-                end: "max",
-                scrub: 0.5,
-              },
-            },
-          );
-
           // --- Latar kertas berganti nuansa lebih jelas per bagian,
           // mengikuti seluruh perjalanan scroll. ---
           gsap
@@ -377,7 +362,9 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
     };
   }, []);
 
-  return <div aria-hidden="true" className="scroll-progress" />;
+  // Pita progres oranye di tepi atas dihapus atas permintaan
+  // Endhito (2026-12-23); tidak diganti indikator lain.
+  return null;
 }
 
 // Efek panggung + stiker + judul catatan/tentang: dipasang setelah
@@ -409,69 +396,131 @@ export function GsapFeedFx({
           const track = document.querySelector<HTMLElement>(
             ".showcase-track",
           );
+          // Kata raksasa terbaca jelas sejak awal (warna dasar di CSS
+          // cukup pekat), lalu hurufnya menyala warna-warni mengikuti
+          // scroll. Pin dipendekkan dan ruangnya diisi stiker besar
+          // yang bergerak, statistik tampil sejak awal — tidak ada
+          // layar krem kosong/pudar di peralihan ini.
+          const letterColors = [
+            "#b94a5e",
+            "#d98a3d",
+            "#7d9b76",
+            "#453124",
+            "#8a7bb8",
+            "#c95d7b",
+            "#d9a441",
+            "#5b8a72",
+            "#b94a5e",
+            "#d98a3d",
+            "#453124",
+          ];
           const showcaseTl = gsap.timeline({
             scrollTrigger: {
               trigger: ".scroll-showcase",
               start: "top top",
-              end: "+=150%",
+              end: "+=115%",
               pin: true,
               anticipatePin: 1,
-              scrub: 1.1,
+              scrub: 1,
               invalidateOnRefresh: true,
             },
           });
           showcaseTl
-            .from(".showcase-eyebrow", {
-              y: 24,
-              opacity: 0,
-              duration: 0.4,
-              ease: "power2.out",
-            })
+            .fromTo(
+              ".showcase-eyebrow",
+              { y: 16, opacity: 0.65, rotation: -3 },
+              {
+                y: 0,
+                opacity: 1,
+                rotation: -1,
+                duration: 0.35,
+                ease: "power2.out",
+                immediateRender: false,
+              },
+              0,
+            )
             .to(
               ".showcase-letter",
               {
-                color: "#453124",
-                y: (index: number) => (index % 2 ? -10 : 10),
-                rotation: (index: number) => (index % 2 ? 3 : -3),
-                duration: 1,
-                stagger: 0.14,
+                color: (index: number) =>
+                  letterColors[index % letterColors.length],
+                y: (index: number) => (index % 2 ? -12 : 12),
+                rotation: (index: number) => (index % 2 ? 4 : -4),
+                scale: 1.07,
+                duration: 0.85,
+                stagger: 0.07,
                 ease: "none",
               },
               0,
             )
             .fromTo(
               ".showcase-track",
-              { x: () => window.innerWidth * 0.08 },
+              { x: () => window.innerWidth * 0.05 },
               {
                 x: () =>
                   track
                     ? -Math.max(
                         0,
-                        track.scrollWidth - window.innerWidth * 0.92,
+                        track.scrollWidth - window.innerWidth * 0.94,
                       )
                     : 0,
-                duration: 2.2,
+                duration: 1.7,
                 ease: "none",
               },
               0,
             )
             .to(
-              ".showcase-hint",
-              { opacity: 0, y: -14, duration: 0.4, ease: "none" },
-              0.2,
-            )
-            .from(
-              ".book-stat",
+              ".showcase-card",
               {
-                y: 44,
-                opacity: 0,
-                rotation: -3,
-                duration: 0.6,
-                stagger: 0.16,
-                ease: "back.out(1.7)",
+                y: (index: number) => (index % 2 ? 16 : -16),
+                duration: 1.7,
+                stagger: 0.05,
+                ease: "none",
               },
-              0.9,
+              0,
+            )
+            .to(
+              ".showcase-doodle",
+              {
+                y: (index: number) => -70 - index * 26,
+                rotation: (index: number) => (index % 2 ? 220 : -220),
+                duration: 1.7,
+                stagger: 0.04,
+                ease: "none",
+              },
+              0,
+            )
+            .fromTo(
+              ".book-stat",
+              { y: 28, opacity: 0.8, scale: 0.94 },
+              {
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                duration: 0.5,
+                stagger: 0.1,
+                ease: "back.out(1.7)",
+                immediateRender: false,
+              },
+              0.18,
+            )
+            .to(
+              ".showcase-hint",
+              { opacity: 0, y: -14, duration: 0.3, ease: "none" },
+              1.25,
             );
+          // Stiker showcase melayang pelan saat diam.
+          gsap.utils
+            .toArray<HTMLElement>(".showcase-doodle")
+            .forEach((doodle, index) => {
+              gsap.to(doodle, {
+                yPercent: index % 2 ? 22 : -22,
+                duration: 1.7 + index * 0.28,
+                ease: "sine.inOut",
+                repeat: -1,
+                yoyo: true,
+              });
+            });
 
           // Angka statistik menghitung naik dari data asli.
           gsap.utils
@@ -484,8 +533,8 @@ export function GsapFeedFx({
                 duration: 1.6,
                 ease: "power2.out",
                 scrollTrigger: {
-                  trigger: ".book-stats",
-                  start: "top 92%",
+                  trigger: ".scroll-showcase",
+                  start: "top 78%",
                   once: true,
                 },
                 onUpdate: () => {

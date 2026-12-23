@@ -3491,6 +3491,12 @@ export function MemoryGallery() {
           horizontal mengikuti guliran (pinned scrub ala contoh GSAP). */}
       <section aria-label="Hapis dan Uci" className="scroll-showcase">
         <div className="showcase-pin">
+          <span aria-hidden="true" className="showcase-doodle sd-star">★</span>
+          <span aria-hidden="true" className="showcase-doodle sd-heart">♥</span>
+          <span aria-hidden="true" className="showcase-doodle sd-flower">✿</span>
+          <span aria-hidden="true" className="showcase-doodle sd-note">♪</span>
+          <span aria-hidden="true" className="showcase-doodle sd-moon">☾</span>
+          <span aria-hidden="true" className="showcase-doodle sd-spark">✦</span>
           <p className="showcase-eyebrow">dua teman main, satu buku</p>
           <h2 aria-label="Hapis dan Uci" className="showcase-word">
             {"Hapis ✿ Uci".split("").map((char, index) => (
