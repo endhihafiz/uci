@@ -3765,8 +3765,35 @@ export function MemoryGallery() {
         id="galeri"
       >
         <div className="album-heading">
-          <div>
+          <span aria-hidden="true" className="galeri-mark">✿</span>
+          <span aria-hidden="true" className="section-doodle doodle-galeri-a">★</span>
+          <span aria-hidden="true" className="section-doodle doodle-galeri-b">♥</span>
+          <span aria-hidden="true" className="section-doodle doodle-galeri-c">✿</span>
+          <span aria-hidden="true" className="section-doodle doodle-galeri-d">♪</span>
+          {coverPool.slice(0, 2).map((memory, index) => (
+            <button
+              aria-label={`Buka foto: ${memory.title}`}
+              className={`galeri-mini galeri-mini-${index === 0 ? "a" : "b"}`}
+              key={memory.id}
+              onClick={() => setSelected(memory)}
+              type="button"
+            >
+              <span aria-hidden="true" className="tape" />
+              <span className="galeri-mini-media">
+                <Image
+                  alt={memory.title}
+                  fill
+                  loading="lazy"
+                  sizes="150px"
+                  src={displayImageUrl(memory)}
+                />
+              </span>
+              <span className="galeri-mini-caption">{memory.title}</span>
+            </button>
+          ))}
+          <div className="album-heading-inner">
             <h2 id="gallery-title">Galeri Kita</h2>
+            <div aria-hidden="true" className="heading-underline underline-galeri" />
             <p>
               Urutan dari yang paling baru. Ketuk foto untuk melihatnya besar
               dan membaca komentarnya.

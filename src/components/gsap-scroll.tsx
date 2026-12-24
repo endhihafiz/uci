@@ -942,6 +942,128 @@ export function GsapFeedFx({
               });
             });
 
+          // --- Kepala galeri wah: judul "Galeri Kita" di tengah,
+          // hurufnya melompat masuk lalu bergelombang lembut dan
+          // berganti warna bergiliran, subjudul naik, polaroid mini
+          // mengapit berayun masuk lalu melayang, bunga samar di
+          // belakang berputar mengikuti scroll. Kartu galeri di
+          // bawahnya TIDAK disentuh, tetap tampil langsung. ---
+          const galeriTitle =
+            document.querySelector<HTMLElement>("#gallery-title");
+          if (galeriTitle && !galeriTitle.dataset.gsapSplit) {
+            galeriTitle.dataset.gsapSplit = "1";
+            const split = new SplitText(galeriTitle, {
+              type: "chars,words",
+            });
+            const galeriColors = [
+              "#b94a5e",
+              "#d98a3d",
+              "#7d9b76",
+              "#453124",
+              "#8a7bb8",
+              "#c95d7b",
+              "#d9a441",
+              "#5b8a72",
+              "#b94a5e",
+              "#453124",
+            ];
+            gsap.from(split.chars, {
+              y: 72,
+              opacity: 0,
+              rotation: () => gsap.utils.random(-18, 18),
+              duration: 0.85,
+              stagger: 0.055,
+              ease: "back.out(2)",
+              clearProps: "opacity",
+              scrollTrigger: {
+                trigger: ".album-heading",
+                start: "top 88%",
+                once: true,
+              },
+              onComplete: () => {
+                gsap.to(split.chars, {
+                  y: -8,
+                  duration: 1.8,
+                  ease: "sine.inOut",
+                  repeat: -1,
+                  yoyo: true,
+                  stagger: { each: 0.1, from: "start" },
+                });
+                gsap.to(split.chars, {
+                  color: (index: number) =>
+                    galeriColors[index % galeriColors.length],
+                  duration: 1.5,
+                  ease: "sine.inOut",
+                  repeat: -1,
+                  yoyo: true,
+                  stagger: { each: 0.15, from: "start" },
+                });
+              },
+            });
+          }
+          gsap.from(".album-heading p", {
+            y: 30,
+            opacity: 0,
+            duration: 0.8,
+            delay: 0.25,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: ".album-heading",
+              start: "top 88%",
+              once: true,
+            },
+          });
+          gsap.utils
+            .toArray<HTMLElement>(".galeri-mini")
+            .forEach((mini, index) => {
+              const baseRotation = index === 0 ? -8 : 8;
+              gsap.from(mini, {
+                x: index === 0 ? -90 : 90,
+                opacity: 0,
+                rotation: baseRotation + (index === 0 ? -14 : 14),
+                duration: 0.95,
+                delay: 0.2 + index * 0.16,
+                ease: "back.out(1.6)",
+                clearProps: "opacity",
+                scrollTrigger: {
+                  trigger: ".album-heading",
+                  start: "top 88%",
+                  once: true,
+                },
+                onComplete: () => {
+                  gsap.set(mini, { x: 0, rotation: baseRotation });
+                  gsap.to(mini, {
+                    y: index === 0 ? -10 : 10,
+                    rotation: baseRotation + (index === 0 ? 2.4 : -2.4),
+                    duration: 2.6 + index * 0.5,
+                    ease: "sine.inOut",
+                    repeat: -1,
+                    yoyo: true,
+                  });
+                },
+              });
+            });
+          const galeriMark =
+            document.querySelector<HTMLElement>(".galeri-mark");
+          if (galeriMark) {
+            gsap.set(galeriMark, { xPercent: -50, yPercent: -54, x: 0, y: 0 });
+            gsap.fromTo(
+              galeriMark,
+              { rotation: -18 },
+              {
+                rotation: 18,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: ".album-heading",
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 1.1,
+                },
+              },
+            );
+          }
+
           // Judul bulan tampil langsung seperti semula, tanpa
           // SplitText yang menahan kemunculannya.
 
