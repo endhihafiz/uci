@@ -88,7 +88,7 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
     let cleanup: (() => void) | undefined;
 
     Promise.all([loadGsap(), import("lenis")])
-      .then(([{ gsap, ScrollTrigger }, lenisModule]) => {
+      .then(([{ gsap, ScrollTrigger, SplitText }, lenisModule]) => {
         if (cancelled) return;
 
         // --- Smooth scroll Lenis, diintegrasikan ke ScrollTrigger
@@ -121,6 +121,8 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
         };
         document.addEventListener("click", onAnchorClick);
 
+        // Pendengar pointer catatan tempel, dibersihkan saat unmount.
+        const disposers: Array<() => void> = [];
         const ctx = gsap.context(() => {
           // --- Sambutan sampul: huruf judul melompat masuk satu-satu
           // (scramble hurufnya tetap jalan), polaroid berayun
@@ -323,8 +325,334 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
             .to("body", { backgroundColor: "#e9e2f2", ease: "none" })
             .to("body", { backgroundColor: "#f5edd8", ease: "none" });
 
-          // --- Footer pamit dengan lambaian kecil. ---
-          gsap.from(".site-footer > *", {
+          // --- Catatan kecil kami: catatan tempel ditempel berayun
+          // saat terlihat, lalu melayang halus selamanya. Di laptop
+          // miring mengikuti kursor (tilt), di HP memantul saat
+          // diketuk. Spotlight yang sudah ada tetap bekerja. ---
+          const finePointer = window.matchMedia(
+            "(hover: hover) and (pointer: fine)",
+          ).matches;
+          gsap.from(".catatan-intro", {
+            y: 26,
+            opacity: 0,
+            duration: 0.8,
+            ease: "power3.out",
+            clearProps: "transform,opacity",
+            scrollTrigger: {
+              trigger: ".catatan-section",
+              start: "top 88%",
+              once: true,
+            },
+          });
+          gsap.utils
+            .toArray<HTMLElement>(".sticky-note")
+            .forEach((note, index) => {
+              let baseRotation = [-1.4, 1.2, -0.8][index] ?? 0;
+              let baseY = index === 1 ? 10 : 0;
+              try {
+                const matrix = new DOMMatrixReadOnly(
+                  getComputedStyle(note).transform,
+                );
+                if (matrix.is2D) {
+                  baseRotation =
+                    (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
+                  baseY = matrix.f;
+                }
+              } catch {
+                // Pakai nilai bawaan di atas.
+              }
+              gsap.set(note, { transformPerspective: 800 });
+              gsap.from(note, {
+                y: baseY + 84,
+                opacity: 0,
+                rotation: baseRotation + (index % 2 ? 9 : -9),
+                scale: 0.9,
+                duration: 0.9,
+                delay: index * 0.16,
+                ease: "back.out(1.7)",
+                clearProps: "opacity,scale",
+                scrollTrigger: {
+                  trigger: ".catatan-grid",
+                  start: "top 92%",
+                  once: true,
+                },
+                onComplete: () => {
+                  gsap.set(note, { y: baseY, rotation: baseRotation });
+                  gsap.to(note, {
+                    y: baseY - 8,
+                    rotation: baseRotation + (index % 2 ? 0.9 : -0.9),
+                    duration: 2.3 + index * 0.45,
+                    delay: index * 0.3,
+                    ease: "sine.inOut",
+                    repeat: -1,
+                    yoyo: true,
+                  });
+                },
+              });
+              const tape = note.querySelector(".tape");
+              if (tape) {
+                gsap.from(tape, {
+                  rotation: index % 2 ? 12 : -12,
+                  duration: 0.8,
+                  delay: 0.3 + index * 0.16,
+                  ease: "back.out(2.4)",
+                  clearProps: "transform",
+                  scrollTrigger: {
+                    trigger: ".catatan-grid",
+                    start: "top 92%",
+                    once: true,
+                  },
+                });
+              }
+              const doodle = note.querySelector(".note-doodle");
+              if (doodle) {
+                gsap.from(doodle, {
+                  scale: 0,
+                  rotation: -40,
+                  duration: 0.7,
+                  delay: 0.55 + index * 0.16,
+                  ease: "back.out(2.8)",
+                  clearProps: "scale",
+                  scrollTrigger: {
+                    trigger: ".catatan-grid",
+                    start: "top 92%",
+                    once: true,
+                  },
+                  onComplete: () => {
+                    gsap.to(doodle, {
+                      rotation: index % 2 ? 16 : -16,
+                      duration: 1.9 + index * 0.35,
+                      ease: "sine.inOut",
+                      repeat: -1,
+                      yoyo: true,
+                    });
+                  },
+                });
+              }
+              if (finePointer) {
+                const rotationXTo = gsap.quickTo(note, "rotationX", {
+                  duration: 0.45,
+                  ease: "power3.out",
+                });
+                const rotationYTo = gsap.quickTo(note, "rotationY", {
+                  duration: 0.45,
+                  ease: "power3.out",
+                });
+                const scaleTo = gsap.quickTo(note, "scale", {
+                  duration: 0.45,
+                  ease: "power3.out",
+                });
+                const onMove = (event: PointerEvent) => {
+                  const rect = note.getBoundingClientRect();
+                  const px = (event.clientX - rect.left) / rect.width - 0.5;
+                  const py = (event.clientY - rect.top) / rect.height - 0.5;
+                  rotationYTo(px * 11);
+                  rotationXTo(-py * 9);
+                  scaleTo(1.035);
+                };
+                const onLeave = () => {
+                  rotationXTo(0);
+                  rotationYTo(0);
+                  scaleTo(1);
+                };
+                note.addEventListener("pointermove", onMove);
+                note.addEventListener("pointerleave", onLeave);
+                disposers.push(() => {
+                  note.removeEventListener("pointermove", onMove);
+                  note.removeEventListener("pointerleave", onLeave);
+                });
+              } else {
+                const onTap = () => {
+                  gsap.fromTo(
+                    note,
+                    { scale: 0.96 },
+                    {
+                      scale: 1,
+                      duration: 0.7,
+                      ease: "elastic.out(1, 0.4)",
+                      overwrite: "auto",
+                    },
+                  );
+                };
+                note.addEventListener("pointerdown", onTap);
+                disposers.push(() =>
+                  note.removeEventListener("pointerdown", onTap),
+                );
+              }
+            });
+
+          // Garis washi di bawah judul bagian: tergambar saat terlihat.
+          gsap.utils
+            .toArray<HTMLElement>(".heading-underline")
+            .forEach((line) => {
+              gsap.from(line, {
+                scaleX: 0,
+                duration: 0.9,
+                ease: "power3.out",
+                clearProps: "scale",
+                scrollTrigger: {
+                  trigger: line,
+                  start: "top 92%",
+                  once: true,
+                },
+              });
+            });
+
+          // Doodle di sekitar catatan & tentang: melayang bergoyang
+          // plus parallax halus mengikuti scroll, laju beda-beda.
+          gsap.utils
+            .toArray<HTMLElement>(".section-doodle")
+            .forEach((doodle, index) => {
+              gsap.from(doodle, {
+                opacity: 0,
+                scale: 0.3,
+                duration: 0.7,
+                delay: index * 0.08,
+                ease: "back.out(2.6)",
+                clearProps: "opacity,scale",
+                scrollTrigger: {
+                  trigger: doodle.parentElement ?? doodle,
+                  start: "top 90%",
+                  once: true,
+                },
+              });
+              gsap.to(doodle, {
+                rotation: index % 2 ? 18 : -18,
+                duration: 2.1 + index * 0.3,
+                ease: "sine.inOut",
+                repeat: -1,
+                yoyo: true,
+              });
+              gsap.fromTo(
+                doodle,
+                { y: 26 + index * 6 },
+                {
+                  y: -(26 + index * 6),
+                  ease: "none",
+                  scrollTrigger: {
+                    trigger: doodle.parentElement ?? doodle,
+                    start: "top bottom",
+                    end: "bottom top",
+                    scrub: 1.1,
+                  },
+                },
+              );
+            });
+
+          // --- Tentang kami: kartu kertas ditempel masuk, stiker
+          // nama Hapis ✿ Uci memantul bergiliran. ---
+          gsap.from(".tentang-card", {
+            y: 72,
+            opacity: 0,
+            rotation: 2.6,
+            duration: 0.95,
+            ease: "back.out(1.45)",
+            clearProps: "opacity",
+            scrollTrigger: {
+              trigger: ".tentang-section",
+              start: "top 88%",
+              once: true,
+            },
+          });
+          gsap.from(".tentang-name", {
+            y: 30,
+            opacity: 0,
+            scale: 0.55,
+            duration: 0.7,
+            stagger: 0.16,
+            ease: "back.out(2.6)",
+            clearProps: "opacity,scale",
+            scrollTrigger: {
+              trigger: ".tentang-names",
+              start: "top 96%",
+              once: true,
+            },
+          });
+
+          // --- Footer penutup: nama raksasa hurufnya melompat masuk,
+          // lalu bergelombang lembut dan berganti warna bergiliran;
+          // bunga samar di belakang berputar mengikuti scroll. ---
+          const footerMark =
+            document.querySelector<HTMLElement>(".site-footer-mark");
+          if (footerMark) {
+            gsap.set(footerMark, { xPercent: -50, yPercent: -54, x: 0, y: 0 });
+            gsap.fromTo(
+              footerMark,
+              { rotation: -16 },
+              {
+                rotation: 16,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: ".site-footer",
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 1.1,
+                },
+              },
+            );
+          }
+          gsap.from(".site-footer-doodles span", {
+            opacity: 0,
+            duration: 0.7,
+            stagger: 0.09,
+            ease: "power2.out",
+            clearProps: "opacity",
+            scrollTrigger: {
+              trigger: ".site-footer",
+              start: "top 94%",
+              once: true,
+            },
+          });
+          const footerName =
+            document.querySelector<HTMLElement>(".site-footer-name");
+          if (footerName && !footerName.dataset.gsapSplit) {
+            footerName.dataset.gsapSplit = "1";
+            const split = new SplitText(footerName, { type: "chars,words" });
+            const footerColors = [
+              "#b94a5e",
+              "#d98a3d",
+              "#7d9b76",
+              "#453124",
+              "#8a7bb8",
+              "#c95d7b",
+              "#d9a441",
+              "#5b8a72",
+            ];
+            gsap.from(split.chars, {
+              y: 64,
+              opacity: 0,
+              rotation: () => gsap.utils.random(-18, 18),
+              duration: 0.8,
+              stagger: 0.05,
+              ease: "back.out(2)",
+              clearProps: "opacity",
+              scrollTrigger: {
+                trigger: ".site-footer",
+                start: "top 94%",
+                once: true,
+              },
+              onComplete: () => {
+                gsap.to(split.chars, {
+                  y: -7,
+                  duration: 1.7,
+                  ease: "sine.inOut",
+                  repeat: -1,
+                  yoyo: true,
+                  stagger: { each: 0.09, from: "start" },
+                });
+                gsap.to(split.chars, {
+                  color: (index: number) =>
+                    footerColors[index % footerColors.length],
+                  duration: 1.4,
+                  ease: "sine.inOut",
+                  repeat: -1,
+                  yoyo: true,
+                  stagger: { each: 0.14, from: "start" },
+                });
+              },
+            });
+          }
+          gsap.from(".site-footer p", {
             y: 34,
             opacity: 0,
             rotation: -2,
@@ -350,6 +678,7 @@ export function GsapCoverFx({ locked }: { locked: boolean }) {
         });
 
         cleanup = () => {
+          disposers.forEach((dispose) => dispose());
           document.removeEventListener("click", onAnchorClick);
           gsap.ticker.remove(tick);
           lenis.destroy();
@@ -551,11 +880,19 @@ export function GsapFeedFx({
 
           // --- Dua baris stiker bergeser horizontal berlawanan arah
           // mengikuti scroll, seperti baris kronik di contoh. ---
+          // Jarak geser memakai piksel tetap, bukan persen lebar baris:
+          // rangkaian stiker diulang tiga kali di markup sehingga
+          // barisnya jauh lebih lebar dari layar, dan geseran sejauh
+          // ini tidak pernah menyisakan ujung kosong di kiri maupun
+          // kanan, di HP maupun laptop lebar. (Dulu xPercent 2 ke -22
+          // dari baris yang hanya selebar satu rangkaian, jadi di
+          // laptop ujung kanannya kosong.)
+          const stickerTravel = 460;
           gsap.fromTo(
             ".sticker-row-a",
-            { xPercent: 2 },
+            { x: 0 },
             {
-              xPercent: -22,
+              x: -stickerTravel,
               ease: "none",
               scrollTrigger: {
                 trigger: ".sticker-rows",
@@ -567,9 +904,9 @@ export function GsapFeedFx({
           );
           gsap.fromTo(
             ".sticker-row-b",
-            { xPercent: -22 },
+            { x: -stickerTravel },
             {
-              xPercent: 2,
+              x: 0,
               ease: "none",
               scrollTrigger: {
                 trigger: ".sticker-rows",

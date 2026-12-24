@@ -40,6 +40,14 @@ export default function RootLayout({
         <main className="site-main">{children}</main>
         <Toaster theme="light" position="bottom-right" richColors />
         <footer className="site-footer">
+          <span aria-hidden="true" className="site-footer-mark">✿</span>
+          <div aria-hidden="true" className="site-footer-doodles">
+            <span>★</span>
+            <span>♥</span>
+            <span>✿</span>
+            <span>♪</span>
+            <span>☾</span>
+          </div>
           <span className="site-footer-name">Our Little World</span>
           <p>
             Buku kenangan digital milik Hapis &amp; Uci — isinya foto-foto

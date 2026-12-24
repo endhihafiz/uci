@@ -3897,13 +3897,18 @@ export function MemoryGallery() {
         className="catatan-section"
         id="catatan"
       >
+        <span aria-hidden="true" className="section-doodle doodle-catatan-a">★</span>
+        <span aria-hidden="true" className="section-doodle doodle-catatan-b">♥</span>
+        <span aria-hidden="true" className="section-doodle doodle-catatan-c">♪</span>
         <h2 id="catatan-title">Catatan kecil kami</h2>
+        <div aria-hidden="true" className="heading-underline underline-catatan" />
         <p className="catatan-intro">
           Hal-hal kecil yang ingin kami ingat, selain foto-fotonya.
         </p>
         <div className="catatan-grid">
           <article className="sticky-note note-yellow reveal" style={revealStyle(0)}>
             <span aria-hidden="true" className="tape" />
+            <span aria-hidden="true" className="note-doodle">★</span>
             <h3>Aturan tidak tertulis</h3>
             <p>
               Setiap main bareng, minimal satu foto. Biar buku ini makin
@@ -3912,6 +3917,7 @@ export function MemoryGallery() {
           </article>
           <article className="sticky-note note-pink reveal" style={revealStyle(1)}>
             <span aria-hidden="true" className="tape" />
+            <span aria-hidden="true" className="note-doodle">♥</span>
             <h3>Pengingat penting</h3>
             <p>
               Kalau ada tempat bagus, berhenti dulu. Foto dulu, jalan-jalan
@@ -3920,6 +3926,7 @@ export function MemoryGallery() {
           </article>
           <article className="sticky-note note-sage reveal" style={revealStyle(2)}>
             <span aria-hidden="true" className="tape" />
+            <span aria-hidden="true" className="note-doodle">✿</span>
             <h3>Penyebab foto gagal</h3>
             <p>
               Salah pose, ketutup pohon, atau ada yang iseng lewat di depan
@@ -3929,20 +3936,28 @@ export function MemoryGallery() {
         </div>
       </section>
 
+      {/* Rangkaian stiker diulang tiga kali supaya barisnya jauh lebih
+          lebar dari layar terlebar sekalipun; kalau hanya sekali, di
+          laptop barisnya berhenti sebelum ujung kanan dan menyisakan
+          ruang kosong saat digeser mengikuti scroll. */}
       <div aria-hidden="true" className="sticker-rows">
         <div className="sticker-row sticker-row-a">
-          {["★", "foto dulu", "♥", "main bareng", "✿", "satu foto lagi", "♪", "jangan lupa senyum", "☾", "tempat bagus", "✦", "simpan di buku ini"].map(
-            (item, index) => (
+          {Array.from({ length: 3 }, () => [
+            "★", "foto dulu", "♥", "main bareng", "✿", "satu foto lagi", "♪", "jangan lupa senyum", "☾", "tempat bagus", "✦", "simpan di buku ini",
+          ])
+            .flat()
+            .map((item, index) => (
               <span className="sticker-chip" key={index}>{item}</span>
-            ),
-          )}
+            ))}
         </div>
         <div className="sticker-row sticker-row-b">
-          {["✿", "pose dulu", "★", "ketutup pohon", "♥", "salah pose", "✦", "foto gagal pun lucu", "♪", "mabar lagi", "☾", "buku makin tebal"].map(
-            (item, index) => (
+          {Array.from({ length: 3 }, () => [
+            "✿", "pose dulu", "★", "ketutup pohon", "♥", "salah pose", "✦", "foto gagal pun lucu", "♪", "mabar lagi", "☾", "buku makin tebal",
+          ])
+            .flat()
+            .map((item, index) => (
               <span className="sticker-chip" key={index}>{item}</span>
-            ),
-          )}
+            ))}
         </div>
       </div>
 
@@ -3951,12 +3966,25 @@ export function MemoryGallery() {
         className="tentang-section"
         id="tentang"
       >
-        <h2 id="tentang-title">Tentang kami</h2>
-        <p>
-          Galeri kecil milik Hapis dan Uci, dua teman main yang sering foto
-          bareng di dalam game. Karena bingung mau kirim ke mana, foto dan
-          videonya dikumpulkan di sini, dan orang lain boleh ikut melihat.
-        </p>
+        <span aria-hidden="true" className="section-doodle doodle-tentang-a">✿</span>
+        <span aria-hidden="true" className="section-doodle doodle-tentang-b">☾</span>
+        <span aria-hidden="true" className="section-doodle doodle-tentang-c">★</span>
+        <span aria-hidden="true" className="section-doodle doodle-tentang-d">♥</span>
+        <div className="tentang-card">
+          <span aria-hidden="true" className="tape tentang-tape" />
+          <h2 id="tentang-title">Tentang kami</h2>
+          <div aria-hidden="true" className="heading-underline underline-tentang" />
+          <p>
+            Galeri kecil milik Hapis dan Uci, dua teman main yang sering foto
+            bareng di dalam game. Karena bingung mau kirim ke mana, foto dan
+            videonya dikumpulkan di sini, dan orang lain boleh ikut melihat.
+          </p>
+          <div aria-hidden="true" className="tentang-names">
+            <span className="tentang-name name-hapis">Hapis</span>
+            <span className="tentang-flower">✿</span>
+            <span className="tentang-name name-uci">Uci</span>
+          </div>
+        </div>
       </section>
       </div>
 
