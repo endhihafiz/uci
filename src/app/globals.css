@@ -3603,3 +3603,123 @@ button:disabled {
   .carousel-arrow,
   .carousel-dot { transition: none; }
 }
+
+/* ---------- Scrapbook bersih, satu aksen (2026-12-29) ----------
+   Hiasan acak (doodle bintang/hati/not/bunga, watermark raksasa,
+   blob warna) dihapus. Yang tinggal hanya yang disengaja: washi
+   tape hangat yang sama di polaroid, tipografi tangan, dan satu
+   aksen terracotta. Layout Galeri Kita dan bagian bawah tetap. */
+body {
+  background-image: none;
+}
+.cover-title,
+.cover-cta,
+.cover-note,
+.showcase-word,
+.tentang-card,
+.name-hapis,
+.name-uci {
+  transform: none;
+}
+.cover-highlight {
+  background: linear-gradient(transparent 72%, rgba(217, 164, 65, 0.55) 72%, rgba(217, 164, 65, 0.55) 94%, transparent 94%);
+}
+.cover-note {
+  color: var(--accent-strong);
+}
+.tape,
+.polaroid-grid .polaroid:nth-child(4n + 2) .tape,
+.polaroid-grid .polaroid:nth-child(4n + 3) .tape,
+.polaroid-grid .polaroid:nth-child(4n) .tape,
+.note-pink .tape,
+.note-sage .tape,
+.galeri-mini-b .tape,
+.tentang-tape,
+.cover-avatar-name,
+.cover-avatar-uci .cover-avatar-name {
+  background-color: var(--tape-1);
+}
+.heading-underline,
+.underline-galeri,
+.underline-catatan,
+.underline-tentang {
+  background-color: var(--tape-1);
+  transform: none;
+}
+.scroll-showcase {
+  background: transparent;
+}
+.showcase-eyebrow {
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  color: var(--muted);
+}
+.showcase-word {
+  color: var(--ink);
+  text-shadow: none;
+}
+.book-stats {
+  background: rgba(255, 253, 246, 0.55);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.showcase-hint {
+  background: transparent;
+  transform: none;
+}
+.sticky-note,
+.note-yellow,
+.note-pink,
+.note-sage {
+  background: #fdf6e3;
+  box-shadow: 0 8px 18px rgba(69, 49, 36, 0.12);
+}
+.note-yellow { transform: rotate(-0.8deg); }
+.note-pink { transform: rotate(0.7deg) translateY(6px); }
+.note-sage { transform: rotate(-0.5deg); }
+.tentang-card {
+  box-shadow: 0 10px 24px rgba(69, 49, 36, 0.1);
+}
+.tentang-name,
+.name-hapis,
+.name-uci {
+  background: var(--card);
+  box-shadow: none;
+}
+.tentang-flower {
+  color: var(--accent);
+  animation: none;
+}
+.site-footer {
+  padding-top: 40px;
+}
+.polaroid-grid .polaroid:nth-child(4n + 1) { transform: rotate(-0.9deg); }
+.polaroid-grid .polaroid:nth-child(4n + 2) { transform: rotate(0.7deg); }
+.polaroid-grid .polaroid:nth-child(4n + 3) { transform: rotate(-0.4deg); }
+.polaroid-grid .polaroid:nth-child(4n) { transform: rotate(0.9deg); }
+.cover-polaroid { transform: rotate(1.2deg); }
+
+/* Galeri bergoyang lembut, CSS saja: osilasi rotate sangat kecil
+   dengan delay bertahap, hanya transform, berhenti saat hover/fokus
+   dan mati di prefers-reduced-motion. Tanpa GSAP. */
+@keyframes polaroid-sway {
+  from { transform: rotate(-0.9deg); }
+  to { transform: rotate(0.9deg); }
+}
+.polaroid-grid .polaroid {
+  animation: polaroid-sway 5.2s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+.polaroid-grid .polaroid:nth-child(4n + 2) { animation-duration: 5.8s; animation-delay: -1.4s; }
+.polaroid-grid .polaroid:nth-child(4n + 3) { animation-duration: 4.9s; animation-delay: -2.7s; }
+.polaroid-grid .polaroid:nth-child(4n) { animation-duration: 6.1s; animation-delay: -0.8s; }
+.polaroid-grid .polaroid:hover,
+.polaroid-grid .polaroid:focus-visible,
+.polaroid-grid .polaroid:active {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .polaroid-grid .polaroid { animation: none; }
+}
+.book-cover { background-image: none; }
