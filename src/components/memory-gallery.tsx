@@ -323,9 +323,24 @@ async function uploadPlaybackVariant(
 // /api/original untuk kualitas yang sama.
 type VideoQuality = "ringan" | "asli";
 const VIDEO_QUALITY_KEY = "uci-video-quality";
+// Judul kenangan tertentu ditampilkan dengan judul baru pilihan Hapis
+// (2026-12-28), tanpa mengubah data aslinya di database.
+const TITLE_OVERRIDES = new Map([
+  [
+    "gaada kiri tanpa kanan",
+    "Gaada kiri tanpa kanan, Gaada uciii tanpa haphap😎",
+  ],
+]);
+function withTitleOverride(memory: Memory): Memory {
+  const override = TITLE_OVERRIDES.get(memory.title.trim().toLowerCase());
+  return override ? { ...memory, title: override } : memory;
+}
 // Video tertentu selalu diputar kualitas asli, tanpa versi ringan
-// (permintaan Hapis 2026-12-28 untuk "gaada kiri tanpa kanan").
-const ORIGINAL_ONLY_VIDEO_TITLES = new Set(["gaada kiri tanpa kanan"]);
+// (permintaan Hapis 2026-12-28 untuk video ini, judul lama dan baru).
+const ORIGINAL_ONLY_VIDEO_TITLES = new Set([
+  "gaada kiri tanpa kanan",
+  "gaada kiri tanpa kanan, gaada uciii tanpa haphap😎",
+]);
 function isOriginalOnlyVideo(memory: Memory): boolean {
   return ORIGINAL_ONLY_VIDEO_TITLES.has(memory.title.trim().toLowerCase());
 }
@@ -2466,7 +2481,7 @@ export function MemoryGallery() {
           return;
         }
 
-        const batch = data as Memory[];
+        const batch = (data as Memory[]).map(withTitleOverride);
         allMemories.push(...batch);
         if (batch.length < PAGE_SIZE) break;
         requestedPage += 1;
