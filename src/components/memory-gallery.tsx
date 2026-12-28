@@ -323,6 +323,12 @@ async function uploadPlaybackVariant(
 // /api/original untuk kualitas yang sama.
 type VideoQuality = "ringan" | "asli";
 const VIDEO_QUALITY_KEY = "uci-video-quality";
+// Video tertentu selalu diputar kualitas asli, tanpa versi ringan
+// (permintaan Hapis 2026-12-28 untuk "gaada kiri tanpa kanan").
+const ORIGINAL_ONLY_VIDEO_TITLES = new Set(["gaada kiri tanpa kanan"]);
+function isOriginalOnlyVideo(memory: Memory): boolean {
+  return ORIGINAL_ONLY_VIDEO_TITLES.has(memory.title.trim().toLowerCase());
+}
 const playbackSrcCache = new Map<string, string>();
 
 function formatVideoSize(bytes: number | null): string {
@@ -332,6 +338,7 @@ function formatVideoSize(bytes: number | null): string {
 }
 
 function DetailVideo({ memory }: { memory: Memory }) {
+  const originalOnly = isOriginalOnlyVideo(memory);
   const proxyOriginal = `/api/original?id=${memory.id}`;
   const videoRef = useRef<HTMLVideoElement>(null);
   const resumeRef = useRef<{ time: number; playing: boolean } | null>(null);
@@ -366,7 +373,7 @@ function DetailVideo({ memory }: { memory: Memory }) {
     };
     void (async () => {
       const [ringan, asli] = await Promise.all([
-        head(`${proxyOriginal}&variant=playback`),
+        originalOnly ? Promise.resolve(null) : head(`${proxyOriginal}&variant=playback`),
         head(proxyOriginal),
       ]);
       if (!active) return;
@@ -377,10 +384,13 @@ function DetailVideo({ memory }: { memory: Memory }) {
       });
     })();
     return () => { active = false; };
-  }, [proxyOriginal]);
+  }, [proxyOriginal, originalOnly]);
 
-  const effectiveQuality: VideoQuality =
-    quality === "ringan" && variantKnown === false ? "asli" : quality;
+  const effectiveQuality: VideoQuality = originalOnly
+    ? "asli"
+    : quality === "ringan" && variantKnown === false
+      ? "asli"
+      : quality;
 
   const chain = useMemo(() => {
     const tester =
@@ -401,7 +411,7 @@ function DetailVideo({ memory }: { memory: Memory }) {
   const src = chain[Math.min(index, chain.length - 1)];
 
   const chooseQuality = (next: VideoQuality) => {
-    if (next === effectiveQuality) return;
+    if (originalOnly || next === effectiveQuality) return;
     const video = videoRef.current;
     if (video) {
       resumeRef.current = { time: video.currentTime, playing: !video.paused };
@@ -447,6 +457,14 @@ function DetailVideo({ memory }: { memory: Memory }) {
         ref={videoRef}
         src={src}
       />
+      {originalOnly ? (
+        <div aria-label="Kualitas video" className="video-quality" role="group">
+          <span className="video-quality-label">Kualitas</span>
+          <span aria-pressed="true" className="video-quality-pill is-active">
+            Asli{formatVideoSize(sizes.asli)}
+          </span>
+        </div>
+      ) : (
       <div aria-label="Kualitas video" className="video-quality" role="group">
         <span className="video-quality-label">Kualitas</span>
         <button
@@ -468,6 +486,7 @@ function DetailVideo({ memory }: { memory: Memory }) {
           Asli{formatVideoSize(sizes.asli)}
         </button>
       </div>
+      )}
     </>
   );
 }
