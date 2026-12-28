@@ -3642,16 +3642,6 @@ export function MemoryGallery() {
         </div>
       </section>
 
-      <div aria-hidden="true" className="scroll-marquee">
-        <div className="scroll-marquee-track">
-          {[0, 1].map((copy) => (
-            <span className="scroll-marquee-chunk" key={copy}>
-              foto dulu ✿ main bareng ✿ jangan lupa senyum ✿ tempat bagus
-              berhenti dulu ✿ satu foto lagi ✿ simpan di buku ini ✿{" "}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* Panggung scroll: kata besar menyala + strip polaroid meluncur
           horizontal mengikuti guliran (pinned scrub ala contoh GSAP). */}
@@ -4133,30 +4123,6 @@ export function MemoryGallery() {
         </div>
       </section>
 
-      {/* Rangkaian stiker diulang tiga kali supaya barisnya jauh lebih
-          lebar dari layar terlebar sekalipun; kalau hanya sekali, di
-          laptop barisnya berhenti sebelum ujung kanan dan menyisakan
-          ruang kosong saat digeser mengikuti scroll. */}
-      <div aria-hidden="true" className="sticker-rows">
-        <div className="sticker-row sticker-row-a">
-          {Array.from({ length: 3 }, () => [
-            "★", "foto dulu", "♥", "main bareng", "✿", "satu foto lagi", "♪", "jangan lupa senyum", "☾", "tempat bagus", "✦", "simpan di buku ini",
-          ])
-            .flat()
-            .map((item, index) => (
-              <span className="sticker-chip" key={index}>{item}</span>
-            ))}
-        </div>
-        <div className="sticker-row sticker-row-b">
-          {Array.from({ length: 3 }, () => [
-            "✿", "pose dulu", "★", "ketutup pohon", "♥", "salah pose", "✦", "foto gagal pun lucu", "♪", "mabar lagi", "☾", "buku makin tebal",
-          ])
-            .flat()
-            .map((item, index) => (
-              <span className="sticker-chip" key={index}>{item}</span>
-            ))}
-        </div>
-      </div>
 
       <section
         aria-labelledby="tentang-title"
