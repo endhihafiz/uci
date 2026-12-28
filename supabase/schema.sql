@@ -210,3 +210,9 @@ drop policy if exists "Anyone can upload memory images" on storage.objects;
 drop policy if exists "Admins can update memory images" on storage.objects;
 drop policy if exists "Admins can delete memory images" on storage.objects;
 revoke insert, update, delete on storage.objects from anon, authenticated;
+
+-- Carousel: satu postingan banyak foto. media_items berisi daftar
+-- [{"url": "...", "display_url": "..."}]; foto pertama sama dengan
+-- image_url/display_url. Kosong untuk postingan lama dan video.
+alter table public.memories
+  add column if not exists media_items jsonb;

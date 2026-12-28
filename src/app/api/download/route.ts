@@ -22,6 +22,20 @@ function isAllowedFileUrl(imageUrl: string) {
   }
 }
 
+
+// Foto ke-index pada postingan carousel; kolom media_items mungkin
+// belum ada, jadi pemanggil mencoba select dengannya lalu mundur.
+function carouselPhotoUrl(memory: Record<string, unknown>, index: number): string | null {
+  const items = memory.media_items;
+  if (!Array.isArray(items) || index <= 0) return null;
+  const item = items[index] as Record<string, unknown> | undefined;
+  return item && typeof item.url === "string" ? item.url : null;
+}
+function requestedIndex(request: NextRequest): number {
+  const raw = Number(request.nextUrl.searchParams.get("index") ?? "0");
+  return Number.isInteger(raw) && raw > 0 && raw < 6 ? raw : 0;
+}
+
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!UUID_PATTERN.test(id)) {
@@ -37,19 +51,35 @@ export async function GET(request: NextRequest) {
   const supabase = createClient(supabaseUrl, anonKey, {
     auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
   });
-  const { data: memory, error } = await supabase
+  let memory: Record<string, unknown> | null = null;
+  let error: { message: string } | null = null;
+  const withItems = await supabase
     .from("memories")
-    .select("title,image_url")
+    .select("title,image_url,media_items")
     .eq("id", id)
     .maybeSingle();
+  if (withItems.error) {
+    const basic = await supabase
+      .from("memories")
+      .select("title,image_url")
+      .eq("id", id)
+      .maybeSingle();
+    memory = basic.data;
+    error = basic.error;
+  } else {
+    memory = withItems.data;
+  }
   if (error) {
     return NextResponse.json({ error: "Kenangan gagal ditemukan." }, { status: 500 });
   }
-  if (!memory || !isAllowedFileUrl(memory.image_url)) {
+  const fileUrl =
+    (memory && carouselPhotoUrl(memory, requestedIndex(request))) ||
+    (typeof memory?.image_url === "string" ? memory.image_url : "");
+  if (!memory || !isAllowedFileUrl(fileUrl)) {
     return NextResponse.json({ error: "File kenangan tidak ditemukan." }, { status: 404 });
   }
 
-  const upstream = await fetch(memory.image_url, { cache: "no-store" });
+  const upstream = await fetch(fileUrl, { cache: "no-store" });
   if (!upstream.ok || !upstream.body) {
     return NextResponse.json({ error: "File gagal diambil dari penyimpanan." }, { status: 502 });
   }
@@ -73,7 +103,7 @@ export async function GET(request: NextRequest) {
     "video/x-m4v": ".m4v",
   };
   const urlExtension =
-    new URL(memory.image_url).pathname.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ??
+    new URL(fileUrl).pathname.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ??
     "";
   const contentType = (upstream.headers.get("content-type") ?? "")
     .split(";")[0]
@@ -83,7 +113,7 @@ export async function GET(request: NextRequest) {
     ? urlExtension
     : (EXTENSION_BY_CONTENT_TYPE[contentType] ?? ".jpg");
   const filename =
-    memory.title
+    String(memory.title ?? "")
       .normalize("NFKC")
       .replace(/[<>:\"/\\|?*\u0000-\u001f]/g, "-")
       .trim()

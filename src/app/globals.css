@@ -3029,10 +3029,6 @@ button:disabled {
 /* ---------- Panggung scroll GSAP v2: showcase pinned, statistik,
    baris stiker horizontal, smooth scroll Lenis ---------- */
 
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
-.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
-.lenis.lenis-stopped { overflow: hidden; }
 
 .scroll-showcase {
   position: relative;
@@ -3509,4 +3505,173 @@ html.lenis, html.lenis body { height: auto; }
     grid-column: 3;
     justify-self: end;
   }
+}
+
+/* Carousel: satu postingan banyak foto, digeser di dalam lightbox. */
+.polaroid-carousel-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.78);
+  color: #fff8ec;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 5px 8px;
+}
+.carousel-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  touch-action: pan-y;
+}
+.carousel-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.carousel-count {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.78);
+  color: #fff8ec;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 6px 9px;
+  pointer-events: none;
+}
+.carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: rgba(36, 24, 17, 0.72);
+  color: #fff8ec;
+  cursor: pointer;
+}
+.carousel-arrow-prev { left: 10px; }
+.carousel-arrow-next { right: 10px; }
+.carousel-arrow:disabled { opacity: 0.35; cursor: default; }
+.carousel-arrow:focus-visible,
+.carousel-dot:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.carousel-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 7px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(36, 24, 17, 0.55);
+  padding: 7px 10px;
+}
+.carousel-dot {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 248, 236, 0.45);
+  padding: 0;
+  cursor: pointer;
+}
+.carousel-dot.is-active { background: #fff8ec; }
+@media (prefers-reduced-motion: reduce) {
+  .carousel-track { transition: none; }
+}
+
+/* ---------- Ringan tanpa GSAP/Lenis (2026-12-29) ----------
+   Efek scroll berat dicabut atas permintaan Hapis: tanpa
+   ScrollTrigger/SplitText/Lenis, magnetic, spotlight, dan cursor
+   bintang. Tata letak Galeri Kita dan bagian bawah tetap sama,
+   hanya statis dan langsung tampil. */
+.showcase-pin {
+  min-height: 0;
+  padding: 40px 0 34px;
+}
+.showcase-word { color: var(--ink); }
+.showcase-letter { will-change: auto; }
+.showcase-strip {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.showcase-strip::-webkit-scrollbar { display: none; }
+.showcase-track { will-change: auto; }
+.scroll-marquee-track { will-change: auto; }
+.sticker-row { will-change: auto; }
+.book-cover-copy,
+.cover-polaroid-wrap,
+.book-cover .tape { translate: none; }
+.add-memory-button,
+.cover-cta { will-change: auto; }
+
+/* Lucu tapi ringan: hanya CSS, tanpa library animasi. */
+@keyframes cute-float {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-7px) rotate(2deg); }
+}
+.cover-doodle,
+.showcase-doodle,
+.section-doodle {
+  animation: cute-float 3.4s ease-in-out infinite alternate;
+}
+.showcase-doodle:nth-child(odd),
+.section-doodle:nth-child(odd) { animation-delay: -1.7s; }
+.polaroid {
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.showcase-card {
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.showcase-card:hover {
+  transform: translateY(-4px) rotate(-1deg);
+}
+.sticky-note {
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+.sticky-note:hover { transform: translateY(-3px) rotate(-0.6deg); }
+.sticker-chip {
+  transition: transform 200ms ease;
+}
+.sticker-chip:hover { transform: translateY(-2px) rotate(-2deg); }
+.galeri-mini {
+  transition: transform 220ms ease;
+}
+.galeri-mini:hover { transform: translateY(-4px) rotate(1.5deg); }
+.carousel-arrow { transition: transform 160ms ease, opacity 160ms ease; }
+.carousel-arrow:hover:not(:disabled) { transform: translateY(-50%) scale(1.08); }
+.carousel-dot { transition: transform 160ms ease, background 160ms ease; }
+.carousel-dot.is-active { transform: scale(1.35); }
+@media (prefers-reduced-motion: reduce) {
+  .cover-doodle,
+  .showcase-doodle,
+  .section-doodle { animation: none; }
+  .polaroid,
+  .showcase-card,
+  .sticky-note,
+  .sticker-chip,
+  .galeri-mini,
+  .carousel-arrow,
+  .carousel-dot { transition: none; }
 }

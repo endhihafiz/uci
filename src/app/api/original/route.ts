@@ -25,6 +25,20 @@ function isAllowedFileUrl(imageUrl: string) {
   }
 }
 
+
+// Foto ke-index pada postingan carousel; kolom media_items mungkin
+// belum ada, jadi pemanggil mencoba select dengannya lalu mundur.
+function carouselPhotoUrl(memory: Record<string, unknown>, index: number): string | null {
+  const items = memory.media_items;
+  if (!Array.isArray(items) || index <= 0) return null;
+  const item = items[index] as Record<string, unknown> | undefined;
+  return item && typeof item.url === "string" ? item.url : null;
+}
+function requestedIndex(request: NextRequest): number {
+  const raw = Number(request.nextUrl.searchParams.get("index") ?? "0");
+  return Number.isInteger(raw) && raw > 0 && raw < 6 ? raw : 0;
+}
+
 async function handle(request: NextRequest, headOnly: boolean) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!UUID_PATTERN.test(id)) {
@@ -40,18 +54,34 @@ async function handle(request: NextRequest, headOnly: boolean) {
   const supabase = createClient(supabaseUrl, anonKey, {
     auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
   });
-  const { data: memory, error } = await supabase
+  let memory: Record<string, unknown> | null = null;
+  let error: { message: string } | null = null;
+  const withItems = await supabase
     .from("memories")
-    .select("image_url,media_type,display_url")
+    .select("image_url,media_type,display_url,media_items")
     .eq("id", id)
     .maybeSingle();
+  if (withItems.error) {
+    const basic = await supabase
+      .from("memories")
+      .select("image_url,media_type,display_url")
+      .eq("id", id)
+      .maybeSingle();
+    memory = basic.data;
+    error = basic.error;
+  } else {
+    memory = withItems.data;
+  }
   if (error) {
     return NextResponse.json({ error: "Kenangan gagal ditemukan." }, { status: 500 });
   }
   // URL hanya dari baris database (anti-SSRF). Foto dan video sama-sama
   // diteruskan; Range diteruskan ke upstream agar video bisa diputar dan
   // di-seek tanpa mengunduh seluruh file dulu.
-  if (!memory || !isAllowedFileUrl(memory.image_url)) {
+  const mainUrl =
+    (memory && carouselPhotoUrl(memory, requestedIndex(request))) ||
+    (typeof memory?.image_url === "string" ? memory.image_url : "");
+  if (!memory || !isAllowedFileUrl(mainUrl)) {
     return NextResponse.json({ error: "Kenangan tidak ditemukan." }, { status: 404 });
   }
 
@@ -59,25 +89,25 @@ async function handle(request: NextRequest, headOnly: boolean) {
   // memory-videos/<tahun>/playback/<uuid>.mp4|webm, dibuat browser admin
   // saat unggah/migrasi. Tidak ada kolom database; keberadaannya dicek
   // langsung ke penyimpanan. Tidak ada varian -> 404, klien memakai asli.
-  let fileUrl = memory.image_url;
+  let fileUrl = mainUrl;
   if (request.nextUrl.searchParams.get("variant") === "poster") {
     // Poster/thumbnail video (display_url) lewat domain sendiri:
     // URL R2 langsung bisa terblokir di jaringan pengunjung.
-    if (!memory.display_url || !isAllowedFileUrl(memory.display_url)) {
+    if (typeof memory.display_url !== "string" || !isAllowedFileUrl(memory.display_url)) {
       return NextResponse.json({ error: "Poster tidak tersedia." }, { status: 404 });
     }
-    fileUrl = memory.display_url;
+    fileUrl = memory.display_url as string;
   } else if (request.nextUrl.searchParams.get("variant") === "playback") {
     if (memory.media_type !== "video") {
       return NextResponse.json({ error: "Varian putar hanya untuk video." }, { status: 404 });
     }
     let pathname = "";
-    try { pathname = new URL(memory.image_url).pathname; } catch { /* abaikan */ }
+    try { pathname = new URL(mainUrl).pathname; } catch { /* abaikan */ }
     const match = pathname.match(/^\/memory-videos\/(\d{4})\/([0-9a-f-]{36})\.(?:mp4|mov|webm)$/i);
     if (!match) {
       return NextResponse.json({ error: "Varian putar tidak tersedia." }, { status: 404 });
     }
-    const origin = new URL(memory.image_url).origin;
+    const origin = new URL(mainUrl).origin;
     let found: string | null = null;
     for (const ext of ["mp4", "webm"]) {
       const candidate = `${origin}/memory-videos/${match[1]}/playback/${match[2]}.${ext}`;

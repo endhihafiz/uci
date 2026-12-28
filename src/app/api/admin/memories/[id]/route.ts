@@ -38,12 +38,16 @@ export async function DELETE(
 
   // Kolom display_url mungkin belum ditambahkan di database; coba
   // dengan kolom itu dulu, mundur ke pilihan dasar bila ditolak.
-  let memory: { id: string; image_url: string; display_url?: string | null } | null =
-    null;
+  let memory: {
+    id: string;
+    image_url: string;
+    display_url?: string | null;
+    media_items?: { url: string; display_url?: string | null }[] | null;
+  } | null = null;
   let findError: { message: string } | null = null;
   const withDisplay = await supabase
     .from("memories")
-    .select("id,image_url,display_url")
+.select("id,image_url,display_url,media_items")
     .eq("id", id)
     .maybeSingle();
   if (withDisplay.error) {
@@ -102,6 +106,21 @@ export async function DELETE(
   }
 
   let storageWarning: string | null = null;
+  // Semua foto carousel ikut dibersihkan (selain foto pertama di bawah).
+  if (r2 && Array.isArray(memory.media_items)) {
+    for (const item of memory.media_items.slice(1)) {
+      for (const url of [item.url, item.display_url]) {
+        const path = url ? r2PathFromPublicUrl(r2, url) : null;
+        if (!path) continue;
+        try {
+          await deleteR2Object(r2, path);
+        } catch {
+          storageWarning =
+            "Data foto terhapus, tetapi sebagian file carousel di R2 perlu dibersihkan manual.";
+        }
+      }
+    }
+  }
   // Varian tampilan WebP ikut dibersihkan bila ada.
   const displayPath =
     r2 && memory.display_url

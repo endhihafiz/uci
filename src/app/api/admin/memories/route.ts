@@ -29,12 +29,33 @@ export async function POST(request: NextRequest) {
   const uploader = body.uploader === "Uci" ? "Uci" : "Hapis";
   const imageUrl = typeof body.image_url === "string" ? body.image_url : "";
   const displayUrl = typeof body.display_url === "string" ? body.display_url : null;
+  // Carousel: daftar foto satu postingan (maks 6, foto pertama = image_url).
+  const rawItems = Array.isArray(body.media_items) ? body.media_items : null;
+  const mediaItems = rawItems
+    ? rawItems.map((item) => {
+        const record = (item ?? {}) as Record<string, unknown>;
+        return {
+          url: typeof record.url === "string" ? record.url : "",
+          display_url:
+            typeof record.display_url === "string" ? record.display_url : null,
+        };
+      })
+    : null;
   if (
     !title ||
     category.length < 1 ||
     category.length > 24 ||
     !R2_IMAGE.test(imageUrl) ||
-    (displayUrl !== null && !R2_DISPLAY.test(displayUrl))
+    (displayUrl !== null && !R2_DISPLAY.test(displayUrl)) ||
+    (mediaItems !== null &&
+      (mediaItems.length < 2 ||
+        mediaItems.length > 6 ||
+        mediaItems[0].url !== imageUrl ||
+        mediaItems.some(
+          (item) =>
+            !R2_IMAGE.test(item.url) ||
+            (item.display_url !== null && !R2_DISPLAY.test(item.display_url)),
+        )))
   ) {
     return NextResponse.json({ error: "Data foto tidak valid." }, { status: 400 });
   }
@@ -47,12 +68,24 @@ export async function POST(request: NextRequest) {
     description: "",
     image_url: imageUrl,
     display_url: displayUrl,
+    // Hanya dikirim untuk carousel, supaya unggahan satu foto tetap
+    // bekerja sebelum kolom media_items ditambahkan di database.
+    ...(mediaItems ? { media_items: mediaItems } : {}),
     is_favorite: false,
     category,
     uploader,
   });
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const needsColumn =
+      mediaItems && /media_items/.test(error.message);
+    return NextResponse.json(
+      {
+        error: needsColumn
+          ? "Kolom media_items belum ada di database. Jalankan SQL carousel di Supabase dulu, lalu unggah lagi."
+          : error.message,
+      },
+      { status: 500 },
+    );
   }
   return NextResponse.json({ ok: true });
 }

@@ -8,6 +8,7 @@ import {
   CornerDownRight,
   Download,
   Heart,
+  Layers,
   ImagePlus,
   KeyRound,
   LogOut,
@@ -27,12 +28,7 @@ import {
   getMissingSupabaseVariables,
   getSupabaseBrowserClient,
 } from "@/lib/supabase/client";
-import type { Memory, MemoryComment } from "@/types/memory";
-import {
-  GsapCoverFx,
-  GsapFeedFx,
-  PointerFx,
-} from "@/components/gsap-scroll";
+import type { Memory, MemoryComment, MemoryMediaItem } from "@/types/memory";
 
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -83,6 +79,18 @@ function sanitizeCategoryLabel(raw: string): string {
 // file aslinya. Unduhan selalu mengambil file asli lewat /api/download.
 function displayImageUrl(memory: Memory): string {
   return memory.display_url || memory.image_url;
+}
+
+// Foto-foto satu postingan. Postingan carousel menyimpan daftarnya di
+// media_items; postingan lama/video cukup satu dari image_url.
+function memoryPhotos(memory: Memory): MemoryMediaItem[] {
+  if (memory.media_type === "image" && Array.isArray(memory.media_items)) {
+    const items = memory.media_items.filter(
+      (item) => item && typeof item.url === "string" && item.url,
+    );
+    if (items.length) return items;
+  }
+  return [{ url: memory.image_url, display_url: memory.display_url ?? null }];
 }
 
 // Media diambil langsung dari R2 (lebih cepat, tanpa perantara Vercel).
@@ -946,6 +954,13 @@ function MemoryLightbox({
   onOriginalOpenChange: (open: boolean) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
+  const photos = memoryPhotos(memory);
+  const isCarousel = photos.length > 1;
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const safePhotoIndex = Math.min(photoIndex, photos.length - 1);
+  const currentPhoto = photos[safePhotoIndex];
+  const swipeRef = useRef<{ x: number; y: number; swiped: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const setOriginalOpen = onOriginalOpenChange;
   const [originalLoading, setOriginalLoading] = useState(false);
   const [originalReady, setOriginalReady] = useState(false);
@@ -986,6 +1001,7 @@ function MemoryLightbox({
   // render whenever a different photo is shown.
   if (shownMemoryId !== memory.id) {
     setShownMemoryId(memory.id);
+    setPhotoIndex(0);
     setDownloading(false);
     setOriginalLoading(false);
     setOriginalReady(false);
@@ -1252,10 +1268,10 @@ function MemoryLightbox({
   // terblokir di jaringan pengunjung, onError/preload gagal mundur
   // ke proxy /api/original di domain sendiri. Penahan lewat optimizer.
   const placeholderSrc = `/_next/image?url=${encodeURIComponent(
-    memory.display_url || memory.image_url,
+    currentPhoto.display_url || currentPhoto.url,
   )}&w=1080&q=75`;
-  const [originalSrc, setOriginalSrc] = useState(memory.image_url);
-  useEffect(() => { setOriginalSrc(memory.image_url); }, [memory.id, memory.image_url]);
+  const [originalSrc, setOriginalSrc] = useState(currentPhoto.url);
+  useEffect(() => { setOriginalSrc(currentPhoto.url); }, [memory.id, currentPhoto.url]);
   const [overlayImgLoaded, setOverlayImgLoaded] = useState(false);
 
   function openOriginalQuality() {
@@ -1288,7 +1304,7 @@ function MemoryLightbox({
     };
     preloader.onerror = () => {
       if (memoryIdRef.current !== targetId) return;
-      const proxy = `/api/original?id=${targetId}`;
+      const proxy = `/api/original?id=${targetId}&index=${safePhotoIndex}`;
       if (originalSrc !== proxy) {
         setOriginalSrc(proxy);
         return;
@@ -1411,7 +1427,7 @@ function MemoryLightbox({
     try {
       // Server mengambilkan file aslinya dari penyimpanan (R2 atau
       // Supabase lama) apa adanya, tanpa kompresi dan format tetap asli.
-      const response = await fetch(`/api/download?id=${memory.id}`);
+      const response = await fetch(`/api/download?id=${memory.id}&index=${safePhotoIndex}`);
       if (!response.ok) {
         const result: { error?: string } = await response
           .json()
@@ -1453,13 +1469,20 @@ function MemoryLightbox({
         return;
       }
       if (event.key === "Escape") onClose();
-      if (event.key === "ArrowLeft") onMove(-1);
-      if (event.key === "ArrowRight") onMove(1);
+      if (event.key === "ArrowLeft") {
+        if (isCarousel && safePhotoIndex > 0) setPhotoIndex(safePhotoIndex - 1);
+        else onMove(-1);
+      }
+      if (event.key === "ArrowRight") {
+        if (isCarousel && safePhotoIndex < photos.length - 1)
+          setPhotoIndex(safePhotoIndex + 1);
+        else onMove(1);
+      }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, onMove, originalOpen]);
+  }, [onClose, onMove, originalOpen, isCarousel, safePhotoIndex, photos.length]);
 
   const liked = likeState?.liked ?? false;
 
@@ -1487,7 +1510,7 @@ function MemoryLightbox({
             <X size={20} />
           </button>
         </div>
-        <div className="detail-scroll" data-lenis-prevent ref={scrollRef}>
+        <div className="detail-scroll" ref={scrollRef}>
           <div
             aria-label={
               memory.media_type === "video"
@@ -1498,7 +1521,46 @@ function MemoryLightbox({
               memory.media_type === "video" ? "" : " is-photo"
             }`}
             onClick={
-              memory.media_type === "video" ? undefined : openOriginalQuality
+              memory.media_type === "video"
+                ? undefined
+                : () => {
+                    if (suppressClickRef.current) {
+                      suppressClickRef.current = false;
+                      return;
+                    }
+                    openOriginalQuality();
+                  }
+            }
+            onPointerDown={
+              isCarousel
+                ? (event) => {
+                    swipeRef.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      swiped: false,
+                    };
+                  }
+                : undefined
+            }
+            onPointerUp={
+              isCarousel
+                ? (event) => {
+                    const start = swipeRef.current;
+                    swipeRef.current = null;
+                    if (!start) return;
+                    const dx = event.clientX - start.x;
+                    const dy = event.clientY - start.y;
+                    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                      suppressClickRef.current = true;
+                      setPhotoIndex((current) =>
+                        Math.min(
+                          photos.length - 1,
+                          Math.max(0, current + (dx < 0 ? 1 : -1)),
+                        ),
+                      );
+                    }
+                  }
+                : undefined
             }
             onKeyDown={
               memory.media_type === "video"
@@ -1515,6 +1577,72 @@ function MemoryLightbox({
           >
             {memory.media_type === "video" ? (
               <DetailVideo memory={memory} />
+            ) : isCarousel ? (
+              <>
+                <span
+                  className="carousel-track"
+                  style={{
+                    transform: `translateX(-${safePhotoIndex * 100}%)`,
+                  }}
+                >
+                  {photos.map((photo, index) => (
+                    <span className="carousel-slide" key={photo.url}>
+                      <Image
+                        alt={`${memory.title} foto ${index + 1} dari ${photos.length}`}
+                        fill
+                        preload={index === 0}
+                        quality={90}
+                        sizes="(max-width: 620px) calc(100vw - 68px), 524px"
+                        src={photo.display_url || photo.url}
+                      />
+                    </span>
+                  ))}
+                </span>
+                <span className="carousel-count">
+                  {safePhotoIndex + 1}/{photos.length}
+                </span>
+                <button
+                  aria-label="Foto sebelumnya"
+                  className="carousel-arrow carousel-arrow-prev"
+                  disabled={safePhotoIndex === 0}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setPhotoIndex(Math.max(0, safePhotoIndex - 1));
+                  }}
+                  type="button"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+                <button
+                  aria-label="Foto berikutnya"
+                  className="carousel-arrow carousel-arrow-next"
+                  disabled={safePhotoIndex === photos.length - 1}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setPhotoIndex(
+                      Math.min(photos.length - 1, safePhotoIndex + 1),
+                    );
+                  }}
+                  type="button"
+                >
+                  <ArrowRight size={18} />
+                </button>
+                <span className="carousel-dots">
+                  {photos.map((photo, index) => (
+                    <button
+                      aria-label={`Ke foto ${index + 1}`}
+                      aria-current={index === safePhotoIndex}
+                      className={`carousel-dot${index === safePhotoIndex ? " is-active" : ""}`}
+                      key={photo.url}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setPhotoIndex(index);
+                      }}
+                      type="button"
+                    />
+                  ))}
+                </span>
+              </>
             ) : (
               <Image
                 alt={memory.title}
@@ -1817,7 +1945,7 @@ function MemoryLightbox({
             draggable={false}
             onLoad={() => setOverlayImgLoaded(true)}
             onError={() => {
-              const proxy = `/api/original?id=${memory.id}`;
+              const proxy = `/api/original?id=${memory.id}&index=${safePhotoIndex}`;
               if (originalReady && originalSrc !== proxy) {
                 setOriginalSrc(proxy);
                 return;
@@ -3152,6 +3280,7 @@ export function MemoryGallery() {
     setUploading(true);
     const failures: string[] = [];
     const failedFiles: File[] = [];
+    const uploadedItems: MemoryMediaItem[] = [];
 
     try {
       for (const file of files) {
@@ -3231,40 +3360,37 @@ export function MemoryGallery() {
           failedFiles.push(file);
           continue;
         }
+        uploadedItems.push({ url: imageUrl, display_url: displayUrl });
+      }
+
+      // Semua foto yang berhasil menjadi SATU postingan: satu judul,
+      // kategori, like, dan komentar. Foto pertama jadi sampul kartu.
+      if (uploadedItems.length) {
         const title =
           caption.trim() ||
-          file.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
+          files[0].name.replace(/\.[^.]+$/, "").slice(0, 120) ||
           "Screenshot Roblox";
-        const baseFields = {
-          title,
-          description: "",
-          image_url: imageUrl,
-          is_favorite: false,
-        };
-        const uploader = uploaderChoice;
         const insertResponse = await fetch("/api/admin/memories", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title,
-            image_url: imageUrl,
-            display_url: displayUrl,
+            image_url: uploadedItems[0].url,
+            display_url: uploadedItems[0].display_url ?? null,
+            media_items:
+              uploadedItems.length > 1 ? uploadedItems : undefined,
             category: chosenCategory,
-            uploader,
+            uploader: uploaderChoice,
           }),
         });
         const insertResult: { error?: string } = await insertResponse
           .json()
           .catch(() => ({}));
-        const insertError = insertResponse.ok
-          ? null
-          : { message: insertResult.error ?? "gagal menyimpan foto" };
-
-        if (insertError) {
+        if (!insertResponse.ok) {
           failures.push(
-            `${file.name}: ${insertError.message} (file mungkin perlu dihapus manual dari penyimpanan)`,
+            `${insertResult.error ?? "gagal menyimpan foto"} (file mungkin perlu dihapus manual dari penyimpanan)`,
           );
-          failedFiles.push(file);
+          failedFiles.push(...files);
         }
       }
 
@@ -3276,7 +3402,11 @@ export function MemoryGallery() {
         );
         setFiles(failedFiles);
       } else {
-        toast.success(`${files.length} foto berhasil ditambahkan.`);
+        toast.success(
+          files.length > 1
+            ? `${files.length} foto berhasil ditambahkan sebagai satu postingan.`
+            : "Foto berhasil ditambahkan.",
+        );
         setFiles([]);
         setCaption("");
         setShowPhotoUpload(false);
@@ -3312,9 +3442,6 @@ export function MemoryGallery() {
 
   return (
     <>
-      <GsapCoverFx locked={selected !== null || showPhotoUpload || showAdminDialog} />
-      <GsapFeedFx feedKey={memories.length} ready={!loading} />
-      <PointerFx locked={selected !== null || showPhotoUpload || showAdminDialog} />
       <header className="book-header">
         <a className="book-wordmark" href="#atas">
           <svg aria-hidden="true" className="book-logo" viewBox="0 0 64 64">
@@ -3578,10 +3705,10 @@ export function MemoryGallery() {
             <span className="book-stat">
               <strong
                 data-count={
-                  memories.filter((m) => m.media_type === "image").length
+                  memories.reduce((total, m) => total + (m.media_type === "image" ? memoryPhotos(m).length : 0), 0)
                 }
               >
-                {memories.filter((m) => m.media_type === "image").length}
+                {memories.reduce((total, m) => total + (m.media_type === "image" ? memoryPhotos(m).length : 0), 0)}
               </strong>
               <small>foto</small>
             </span>
@@ -3611,7 +3738,7 @@ export function MemoryGallery() {
           <section
             aria-labelledby="upload-title"
             aria-modal="true"
-            className="upload-dialog" data-lenis-prevent
+            className="upload-dialog"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
@@ -3670,7 +3797,7 @@ export function MemoryGallery() {
                     </strong>
                     <small>
                       JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto · hingga
-                      6 foto
+                      6 foto, banyak foto jadi satu postingan geser
                     </small>
                   </span>
                   <span className="secondary-button">Pilih foto</span>
@@ -3910,6 +4037,15 @@ export function MemoryGallery() {
                             <Star fill="currentColor" size={12} />
                           </span>
                         )}
+                        {memoryPhotos(memory).length > 1 && (
+                          <span
+                            className="polaroid-carousel-badge"
+                            title={`${memoryPhotos(memory).length} foto`}
+                          >
+                            <Layers size={12} />
+                            1/{memoryPhotos(memory).length}
+                          </span>
+                        )}
                       </span>
                       <span className="polaroid-caption">
                         <strong>{memory.title}</strong>
@@ -4078,7 +4214,7 @@ export function MemoryGallery() {
           <section
             aria-labelledby="admin-dialog-title"
             aria-modal="true"
-            className="admin-dialog" data-lenis-prevent
+            className="admin-dialog"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
