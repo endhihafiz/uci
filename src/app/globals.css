@@ -780,7 +780,7 @@ button:disabled {
 
 
 /* ---------- Animasi scroll GSAP ----------
-   Stiker sampul dan marquee. Galeri tidak ikut
+   Stiker sampul. Galeri tidak ikut
    disembunyikan: kartu tampil langsung seperti semula, dengan
    atau tanpa JS/GSAP. */
 
@@ -810,38 +810,15 @@ button:disabled {
   z-index: 1;
 }
 
-.scroll-marquee {
-  overflow: hidden;
-  border-top: 2px dashed rgba(243, 231, 211, 0.35);
-  border-bottom: 2px dashed rgba(243, 231, 211, 0.35);
-  background: var(--dark);
-  color: var(--cream);
-  padding: 9px 0;
-  transform: rotate(-1.2deg) scale(1.02);
-}
 
-.scroll-marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-}
 
-.scroll-marquee-chunk {
-  font-family: var(--font-hand-family);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  padding-right: 12px;
-}
 
 
 
 
 /* ---------- Tata letak panggung scroll ----------
    Sampul memenuhi layar pertama seperti halaman pembuka buku,
-   judul bulan menempel selama bulannya digulir, dan marquee
-   menimpa sambungan sampul ke galeri. */
+   judul bulan menempel selama bulannya digulir. */
 
 .book-cover {
   display: grid;
@@ -853,13 +830,6 @@ button:disabled {
   font-size: clamp(62px, 9.5vw, 108px);
 }
 
-.scroll-marquee {
-  position: relative;
-  z-index: 3;
-  margin-top: -14px;
-  margin-bottom: -16px;
-  box-shadow: 0 10px 24px rgba(69, 49, 36, 0.28);
-}
 
 .album-heading {
   justify-content: center;
@@ -3174,39 +3144,6 @@ button:disabled {
   transform: rotate(-1deg);
 }
 
-.sticker-rows {
-  overflow: hidden;
-  margin: 54px calc(50% - 50vw) 6px;
-  padding: 14px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-}
-.sticker-row {
-  display: flex;
-  gap: 12px;
-  width: max-content;
-  will-change: transform;
-}
-.sticker-chip {
-  flex: 0 0 auto;
-  border: 1.5px dashed rgba(90, 62, 40, 0.35);
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 4px 10px rgba(69, 49, 36, 0.14);
-  padding: 7px 16px;
-  font-family: var(--font-hand-family);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.1;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.sticker-row-a .sticker-chip:nth-child(4n+1) { background: var(--note-yellow); rotate: -2deg; }
-.sticker-row-a .sticker-chip:nth-child(4n+3) { background: var(--note-pink); rotate: 1.6deg; }
-.sticker-row-b .sticker-chip:nth-child(4n+1) { background: var(--note-sage); rotate: 1.8deg; }
-.sticker-row-b .sticker-chip:nth-child(4n+3) { background: #d7e5ee; rotate: -1.6deg; }
 
 /* Micro-interaction: hati like membal, tombol ditekan membal. */
 .detail-like.is-liked svg { animation: like-pop 420ms cubic-bezier(0.34, 1.8, 0.4, 1); }
@@ -3238,14 +3175,12 @@ button:disabled {
     grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
     gap: 38px 30px;
   }
-  .sticker-chip { font-size: 26px; padding: 9px 20px; }
   .album-heading h2 { font-size: 76px; }
 }
 @media (max-width: 620px) {
   .showcase-pin { min-height: calc(100svh - 53px); padding: 20px 0 26px; }
   .showcase-card { width: min(62vw, 240px); }
   .book-stats { gap: 26px; }
-  .sticker-chip { font-size: 20px; }
 }
 
 /* ---------- Efek pointer: magnetic, spotlight, cursor, back-to-top ----------
@@ -3618,8 +3553,6 @@ button:disabled {
 }
 .showcase-strip::-webkit-scrollbar { display: none; }
 .showcase-track { will-change: auto; }
-.scroll-marquee-track { will-change: auto; }
-.sticker-row { will-change: auto; }
 .book-cover-copy,
 .cover-polaroid-wrap,
 .book-cover .tape { translate: none; }
@@ -3651,10 +3584,6 @@ button:disabled {
   transition: transform 220ms ease, box-shadow 220ms ease;
 }
 .sticky-note:hover { transform: translateY(-3px) rotate(-0.6deg); }
-.sticker-chip {
-  transition: transform 200ms ease;
-}
-.sticker-chip:hover { transform: translateY(-2px) rotate(-2deg); }
 .galeri-mini {
   transition: transform 220ms ease;
 }
@@ -3670,7 +3599,6 @@ button:disabled {
   .polaroid,
   .showcase-card,
   .sticky-note,
-  .sticker-chip,
   .galeri-mini,
   .carousel-arrow,
   .carousel-dot { transition: none; }
