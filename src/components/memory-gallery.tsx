@@ -3479,12 +3479,6 @@ export function MemoryGallery() {
             </g>
           </svg>
           <span>Our Little World</span>
-          <Star
-            aria-hidden="true"
-            className="wordmark-star"
-            fill="currentColor"
-            size={15}
-          />
         </a>
         <nav aria-label="Navigasi utama" className="book-nav">
           <a className="book-nav-pill" href="#galeri">
@@ -3583,12 +3577,6 @@ export function MemoryGallery() {
         id="atas"
         ref={coverRef}
       >
-        <span aria-hidden="true" className="cover-doodle doodle-star">★</span>
-        <span aria-hidden="true" className="cover-doodle doodle-heart">♥</span>
-        <span aria-hidden="true" className="cover-doodle doodle-flower">✿</span>
-        <span aria-hidden="true" className="cover-doodle doodle-spark">✦</span>
-        <span aria-hidden="true" className="cover-doodle doodle-moon">☾</span>
-        <span aria-hidden="true" className="cover-doodle doodle-note">♪</span>
         <div className="book-cover-inner">
           <div className="book-cover-copy">
             <ScrambleCoverTitle />
@@ -3647,12 +3635,6 @@ export function MemoryGallery() {
           horizontal mengikuti guliran (pinned scrub ala contoh GSAP). */}
       <section aria-label="Hapis dan Uci" className="scroll-showcase">
         <div className="showcase-pin">
-          <span aria-hidden="true" className="showcase-doodle sd-star">★</span>
-          <span aria-hidden="true" className="showcase-doodle sd-heart">♥</span>
-          <span aria-hidden="true" className="showcase-doodle sd-flower">✿</span>
-          <span aria-hidden="true" className="showcase-doodle sd-note">♪</span>
-          <span aria-hidden="true" className="showcase-doodle sd-moon">☾</span>
-          <span aria-hidden="true" className="showcase-doodle sd-spark">✦</span>
           <p className="showcase-eyebrow">dua teman main, satu buku</p>
           <h2 aria-label="Hapis dan Uci" className="showcase-word">
             {"Hapis ✿ Uci".split("").map((char, index) => (
@@ -3916,11 +3898,6 @@ export function MemoryGallery() {
         id="galeri"
       >
         <div className="album-heading">
-          <span aria-hidden="true" className="galeri-mark">✿</span>
-          <span aria-hidden="true" className="section-doodle doodle-galeri-a">★</span>
-          <span aria-hidden="true" className="section-doodle doodle-galeri-b">♥</span>
-          <span aria-hidden="true" className="section-doodle doodle-galeri-c">✿</span>
-          <span aria-hidden="true" className="section-doodle doodle-galeri-d">♪</span>
           {coverPool.slice(0, 2).map((memory, index) => (
             <button
               aria-label={`Buka foto: ${memory.title}`}
@@ -4084,9 +4061,6 @@ export function MemoryGallery() {
         className="catatan-section"
         id="catatan"
       >
-        <span aria-hidden="true" className="section-doodle doodle-catatan-a">★</span>
-        <span aria-hidden="true" className="section-doodle doodle-catatan-b">♥</span>
-        <span aria-hidden="true" className="section-doodle doodle-catatan-c">♪</span>
         <h2 id="catatan-title">Catatan kecil kami</h2>
         <div aria-hidden="true" className="heading-underline underline-catatan" />
         <p className="catatan-intro">
@@ -4095,7 +4069,6 @@ export function MemoryGallery() {
         <div className="catatan-grid">
           <article className="sticky-note note-yellow reveal" style={revealStyle(0)}>
             <span aria-hidden="true" className="tape" />
-            <span aria-hidden="true" className="note-doodle">★</span>
             <h3>Aturan tidak tertulis</h3>
             <p>
               Setiap main bareng, minimal satu foto. Biar buku ini makin
@@ -4104,7 +4077,6 @@ export function MemoryGallery() {
           </article>
           <article className="sticky-note note-pink reveal" style={revealStyle(1)}>
             <span aria-hidden="true" className="tape" />
-            <span aria-hidden="true" className="note-doodle">♥</span>
             <h3>Pengingat penting</h3>
             <p>
               Kalau ada tempat bagus, berhenti dulu. Foto dulu, jalan-jalan
@@ -4113,7 +4085,6 @@ export function MemoryGallery() {
           </article>
           <article className="sticky-note note-sage reveal" style={revealStyle(2)}>
             <span aria-hidden="true" className="tape" />
-            <span aria-hidden="true" className="note-doodle">✿</span>
             <h3>Penyebab foto gagal</h3>
             <p>
               Salah pose, ketutup pohon, atau ada yang iseng lewat di depan
@@ -4129,10 +4100,6 @@ export function MemoryGallery() {
         className="tentang-section"
         id="tentang"
       >
-        <span aria-hidden="true" className="section-doodle doodle-tentang-a">✿</span>
-        <span aria-hidden="true" className="section-doodle doodle-tentang-b">☾</span>
-        <span aria-hidden="true" className="section-doodle doodle-tentang-c">★</span>
-        <span aria-hidden="true" className="section-doodle doodle-tentang-d">♥</span>
         <div className="tentang-card">
           <span aria-hidden="true" className="tape tentang-tape" />
           <h2 id="tentang-title">Tentang kami</h2>
