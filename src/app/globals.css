@@ -3079,7 +3079,9 @@ button:disabled {
   display: flex;
   gap: clamp(14px, 3vw, 30px);
   width: max-content;
-  padding-inline: 6vw;
+  /* Padding kanan sebesar gap: lebar satu salinan persis
+     scrollWidth/3 supaya lompatan loop tidak terlihat. */
+  padding-right: clamp(14px, 3vw, 30px);
   will-change: transform;
 }
 .showcase-card {
@@ -3177,7 +3179,7 @@ button:disabled {
   .cover-title { font-size: clamp(92px, 8.5vw, 128px); }
   .showcase-word { font-size: clamp(140px, 13vw, 210px); }
   .showcase-card { width: 288px; }
-  .showcase-track { gap: 36px; padding-inline: 10vw; }
+  .showcase-track { gap: 36px; padding-right: 36px; }
   .polaroid-grid {
     grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
     gap: 38px 30px;
