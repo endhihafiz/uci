@@ -22,7 +22,6 @@ export const metadata: Metadata = {
   },
   description:
     "Foto-foto kecil penuh cerita dari petualangan Hapis & Uci di Roblox, ditempel di buku kenangan Our Little World.",
-  icons: { icon: "/icon.svg" },
   openGraph: {
     title: "Our Little World",
     description:
