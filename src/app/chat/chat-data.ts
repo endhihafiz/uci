@@ -34,7 +34,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "yusii main kahh"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ikuttttttt"
       },
       {
