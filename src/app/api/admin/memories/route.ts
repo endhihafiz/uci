@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   const uploader = body.uploader === "Uci" ? "Uci" : "Hapis";
   const imageUrl = typeof body.image_url === "string" ? body.image_url : "";
   const displayUrl = typeof body.display_url === "string" ? body.display_url : null;
-  // Carousel: daftar foto satu postingan (maks 6, foto pertama = image_url).
+  // Carousel: daftar foto satu postingan (tanpa batas jumlah, foto pertama = image_url).
   const rawItems = Array.isArray(body.media_items) ? body.media_items : null;
   const mediaItems = rawItems
     ? rawItems.map((item) => {
@@ -49,7 +49,6 @@ export async function POST(request: NextRequest) {
     (displayUrl !== null && !R2_DISPLAY.test(displayUrl)) ||
     (mediaItems !== null &&
       (mediaItems.length < 2 ||
-        mediaItems.length > 6 ||
         mediaItems[0].url !== imageUrl ||
         mediaItems.some(
           (item) =>
