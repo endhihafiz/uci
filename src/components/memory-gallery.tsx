@@ -4060,10 +4060,10 @@ export function MemoryGallery() {
           </article>
           <article className="sticky-note note-sage reveal" style={revealStyle(2)}>
             <span aria-hidden="true" className="tape" />
-            <h3>Penyebab foto gagal</h3>
+            <h3>Sesi foto wajib</h3>
             <p>
-              Salah pose, ketutup pohon, atau ada yang iseng lewat di depan
-              kamera.
+              Gaada kiri tanpa kanan, gaada uciii tanpa haphap. Jadi sebelum
+              pulang, foto bareng dulu yaa.
             </p>
           </article>
         </div>
