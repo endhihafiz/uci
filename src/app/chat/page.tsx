@@ -1,39 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Msg = { from: "hapis" | "uci" | "system"; text: string; time?: string };
-const groups: { date: string; msgs: Msg[] }[] = [
-  { date: "23 Mei · 7:57 PM", msgs: [
-    { from: "system", text: "You unlocked chat without filters and Party voice! Community standards apply" },
-  ]},
-  { date: "23 Mei · 8:00 PM", msgs: [
-    { from: "hapis", text: "ikuttttttttttttttttt" },
-    { from: "uci", text: "oke" },
-    { from: "uci", text: "bentar" },
-  ]},
-  { date: "24 Mei · 7:40 PM", msgs: [
-    { from: "hapis", text: "yusii main kahh" },
-    { from: "uci", text: "ikuttttttt" },
-    { from: "hapis", text: "main apa maksudnya?" },
-    { from: "uci", text: "main map lain" },
-  ]},
-  { date: "24 Mei · 7:42 PM", msgs: [
-    { from: "uci", text: "enggak pis, aku out karena ngelag td" },
-  ]},
-  { date: "24 Mei · 7:43 PM", msgs: [
-    { from: "uci", text: "aku aja bingung mau main apa" },
-    { from: "uci", text: "mangkanya td join km" },
-  ]},
-  { date: "24 Mei · 7:45 PM", msgs: [
-    { from: "hapis", text: "mainn apa ajaaaa semua map pilihan yusi seru seruuu" },
-    { from: "hapis", text: "lesgooo ga sieeee" },
-    { from: "uci", text: "hazzle pasti nyuap" },
-  ]},
-  { date: "24 Mei · 7:49 PM", msgs: [
-    { from: "hapis", text: "gajadiiii pilihannya yusii elekkkk" },
-    { from: "uci", text: "horang dalammm" },
-  ]},
-];
+import { chatGroups as groups } from "./chat-data";
 
 export default function ChatPage() {
   const [dark, setDark] = useState(true);
@@ -53,7 +21,7 @@ export default function ChatPage() {
           <div style={{ background:c.input, border:`1px solid ${c.border}`, borderRadius:999, padding:"10px 16px", color:c.muted }}>⌕&nbsp; Cari</div>
           <div style={{ display:"flex", gap:12, alignItems:"center", marginTop:22, padding:12, borderRadius:14, background:c.panel }}>
             {avatars.uci ? <img src={avatars.uci} alt="Uci" width={48} height={48} style={{borderRadius:"50%",objectFit:"cover"}}/> : <div style={{width:48,height:48,borderRadius:"50%",background:"#3b82f6"}}/>}
-            <div><strong>uciiii</strong><div style={{color:c.muted,fontSize:13}}>Percakapan pertama · 23 Mei</div></div>
+            <div><strong>uciiii</strong><div style={{color:c.muted,fontSize:13}}>Satu bulan pertama · 23 Mei–20 Juni</div></div>
           </div>
           <p style={{color:c.muted,fontSize:13,lineHeight:1.6,marginTop:24}}>Awal chat Hapis &amp; Uci, disimpan apa adanya. Gaada kiri tanpa kanan, gaada uciii tanpa haphap.</p>
           <a href="/" style={{color:"#3b82f6",fontWeight:700}}>← Kembali ke galeri</a>
@@ -80,7 +48,7 @@ export default function ChatPage() {
                 ))}
               </div>
             ))}
-            <p style={{textAlign:"center",color:c.muted,fontSize:13,marginTop:34}}>— bersambung —</p>
+            <p style={{textAlign:"center",color:c.muted,fontSize:13,marginTop:34}}>— akhir satu bulan pertama · setelah ini kosong sampai 15 Agustus —</p>
           </div>
           <footer style={{display:"flex",gap:10,alignItems:"center",padding:14,borderTop:`1px solid ${c.border}`}}>
             <span style={{fontSize:24,color:c.muted}}>+</span>
