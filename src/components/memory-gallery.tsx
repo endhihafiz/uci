@@ -2289,6 +2289,32 @@ export function MemoryGallery() {
   const coverRef = useRef<HTMLElement | null>(null);
   const [showcasePaused, setShowcasePaused] = useState(false);
   const showcaseResumeRef = useRef<number | null>(null);
+  const showcaseStripRef = useRef<HTMLDivElement | null>(null);
+  const showcaseDragRef = useRef<{ id: number; startX: number; startScroll: number; moved: boolean } | null>(null);
+  const showcaseSuppressClickRef = useRef(false);
+  const showcasePausedRef = useRef(false);
+  useEffect(() => { showcasePausedRef.current = showcasePaused; }, [showcasePaused]);
+  // Marquee sampul: gulir otomatis ke kiri lewat scrollLeft supaya
+  // bisa digeser manual (sentuh di HP, tahan klik kiri + seret di
+  // laptop) dengan mekanisme yang sama. Berhenti saat digeser,
+  // jalan lagi 2,5 detik setelah dilepas.
+  useEffect(() => {
+    const strip = showcaseStripRef.current;
+    if (!strip) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0; let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 50); last = now;
+      if (!showcasePausedRef.current && !showcaseDragRef.current) {
+        const half = strip.scrollWidth / 2;
+        strip.scrollLeft += dt * 0.045;
+        if (half > 0 && strip.scrollLeft >= half) strip.scrollLeft -= half;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
   const featuredMemory = memories[0];
   // Kolam rotasi sampul: foto saja (tanpa video), maksimal 12 terbaru.
   const coverPool = useMemo(
@@ -3565,15 +3591,43 @@ export function MemoryGallery() {
           <div
             className={`showcase-strip${showcasePaused ? " is-paused" : ""}`}
             aria-hidden={showcaseList.length === 0}
-            onPointerDown={() => {
+            ref={showcaseStripRef}
+            onPointerDown={(event) => {
+              if (event.pointerType === "mouse" && event.button !== 0) return;
               if (showcaseResumeRef.current) window.clearTimeout(showcaseResumeRef.current);
               setShowcasePaused(true);
+              const strip = showcaseStripRef.current;
+              if (strip && event.pointerType === "mouse") {
+                showcaseDragRef.current = { id: event.pointerId, startX: event.clientX, startScroll: strip.scrollLeft, moved: false };
+                strip.setPointerCapture(event.pointerId);
+              }
             }}
-            onPointerUp={() => {
+            onPointerMove={(event) => {
+              const drag = showcaseDragRef.current;
+              const strip = showcaseStripRef.current;
+              if (!drag || !strip || drag.id !== event.pointerId) return;
+              const dx = event.clientX - drag.startX;
+              if (Math.abs(dx) > 6) drag.moved = true;
+              strip.scrollLeft = drag.startScroll - dx;
+            }}
+            onPointerUp={(event) => {
+              const drag = showcaseDragRef.current;
+              if (drag && drag.id === event.pointerId) {
+                showcaseSuppressClickRef.current = drag.moved;
+                showcaseDragRef.current = null;
+              }
               showcaseResumeRef.current = window.setTimeout(() => setShowcasePaused(false), 2500);
             }}
             onPointerCancel={() => {
+              showcaseDragRef.current = null;
               showcaseResumeRef.current = window.setTimeout(() => setShowcasePaused(false), 2500);
+            }}
+            onClickCapture={(event) => {
+              if (showcaseSuppressClickRef.current) {
+                showcaseSuppressClickRef.current = false;
+                event.preventDefault();
+                event.stopPropagation();
+              }
             }}
           >
             <div className="showcase-track">
