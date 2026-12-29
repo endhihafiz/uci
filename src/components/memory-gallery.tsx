@@ -2246,6 +2246,8 @@ export function MemoryGallery() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
   const coverRef = useRef<HTMLElement | null>(null);
+  const [showcasePaused, setShowcasePaused] = useState(false);
+  const showcaseResumeRef = useRef<number | null>(null);
   const featuredMemory = memories[0];
   // Kolam rotasi sampul: foto saja (tanpa video), maksimal 12 terbaru.
   const coverPool = useMemo(
@@ -3491,18 +3493,38 @@ export function MemoryGallery() {
           <p className="showcase-eyebrow">dua teman main, satu buku</p>
           <h2 aria-label="Hapis dan Uci" className="showcase-word">
             {"Hapis ✿ Uci".split("").map((char, index) => (
-              <span aria-hidden="true" className="showcase-letter" key={index}>
+              <span
+                aria-hidden="true"
+                className="showcase-letter"
+                key={index}
+                style={{ animationDelay: `${index * 0.14}s` }}
+              >
                 {char === " " ? "\u00A0" : char}
               </span>
             ))}
           </h2>
-          <div className="showcase-strip" aria-hidden={coverPool.length === 0}>
+          <div
+            className={`showcase-strip${showcasePaused ? " is-paused" : ""}`}
+            aria-hidden={coverPool.length === 0}
+            onPointerDown={() => {
+              if (showcaseResumeRef.current) window.clearTimeout(showcaseResumeRef.current);
+              setShowcasePaused(true);
+            }}
+            onPointerUp={() => {
+              showcaseResumeRef.current = window.setTimeout(() => setShowcasePaused(false), 2500);
+            }}
+            onPointerCancel={() => {
+              showcaseResumeRef.current = window.setTimeout(() => setShowcasePaused(false), 2500);
+            }}
+          >
             <div className="showcase-track">
-              {coverPool.slice(0, 8).map((memory, index) => (
+              {[...coverPool.slice(0, 8), ...coverPool.slice(0, 8)].map((memory, index) => (
                 <button
+                  aria-hidden={index >= Math.min(coverPool.length, 8)}
                   aria-label={`Buka foto: ${memory.title}`}
                   className="showcase-card"
-                  key={memory.id}
+                  key={`${memory.id}-${index}`}
+                  tabIndex={index >= Math.min(coverPool.length, 8) ? -1 : undefined}
                   onClick={() => setSelected(memory)}
                   style={{ rotate: `${index % 2 ? 2.4 : -2.4}deg` }}
                   type="button"
@@ -3548,7 +3570,6 @@ export function MemoryGallery() {
               <small>video</small>
             </span>
           </div>
-          <p className="showcase-hint">terus gulir, halamannya bergerak sendiri ↓</p>
         </div>
       </section>
 
