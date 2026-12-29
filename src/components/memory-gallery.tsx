@@ -2157,7 +2157,7 @@ const COVER_AVATAR_FIGURES = [
 // figur berukuran tetap sejak awal — saat memuat maupun gagal — supaya
 // polaroid dan tata letak sampul tidak bergeser; figur yang gambarnya
 // tidak tersedia cukup tidak menggambar apa pun di slotnya.
-function CoverAvatars() {
+function useRobloxAvatars() {
   const [avatars, setAvatars] = useState<RobloxAvatars | null>(null);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
 
@@ -2175,6 +2175,15 @@ function CoverAvatars() {
       cancelled = true;
     };
   }, []);
+
+  const markBroken = (key: string) =>
+    setBroken((previous) => new Set(previous).add(key));
+
+  return { avatars, broken, markBroken };
+}
+
+function CoverAvatars() {
+  const { avatars, broken, markBroken } = useRobloxAvatars();
 
   return (
     <div
@@ -2197,11 +2206,7 @@ function CoverAvatars() {
                 <img
                   alt={figure.alt}
                   className="cover-avatar-img"
-                  onError={() =>
-                    setBroken((previous) =>
-                      new Set(previous).add(figure.key),
-                    )
-                  }
+                  onError={() => markBroken(figure.key)}
                   src={url}
                 />
               ) : null}
@@ -2213,6 +2218,42 @@ function CoverAvatars() {
         );
       })}
     </div>
+  );
+}
+
+// Polaroid mini avatar Hapis (kiri) dan Uci (kanan) mengapit judul
+// Galeri Kita, memakai avatar Roblox yang sama dengan sampul.
+function GaleriAvatars() {
+  const { avatars, broken, markBroken } = useRobloxAvatars();
+  return (
+    <>
+      {COVER_AVATAR_FIGURES.map((figure, index) => {
+        const url = avatars?.[figure.key] ?? null;
+        return (
+          <figure
+            aria-label={figure.alt}
+            className={`galeri-mini galeri-mini-${index === 0 ? "a" : "b"} galeri-avatar galeri-avatar-${figure.key}`}
+            key={figure.key}
+          >
+            <span aria-hidden="true" className="tape" />
+            <span className="galeri-mini-media galeri-avatar-media">
+              {url && !broken.has(figure.key) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  alt={figure.alt}
+                  loading="lazy"
+                  onError={() => markBroken(figure.key)}
+                  src={url}
+                />
+              ) : null}
+            </span>
+            <figcaption className="galeri-mini-caption galeri-avatar-caption">
+              {figure.name}
+            </figcaption>
+          </figure>
+        );
+      })}
+    </>
   );
 }
 
@@ -2256,6 +2297,24 @@ export function MemoryGallery() {
         .filter((memory) => memory.media_type === "image")
         .slice(0, 12),
     [memories],
+  );
+  // Foto marquee sampul dipilih acak dari semua foto, sekali per
+  // kunjungan (diacak saat data pertama tiba, tidak berubah-ubah
+  // selama halaman dibuka).
+  const [showcasePhotos, setShowcasePhotos] = useState<Memory[]>([]);
+  useEffect(() => {
+    if (showcasePhotos.length > 0 || memories.length === 0) return;
+    const photos = memories.filter(
+      (memory) => memory.media_type === "image",
+    );
+    for (let i = photos.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [photos[i], photos[j]] = [photos[j], photos[i]];
+    }
+    setShowcasePhotos(photos.slice(0, 8));
+  }, [memories, showcasePhotos.length]);
+  const showcaseList = showcasePhotos.filter((photo) =>
+    memories.some((memory) => memory.id === photo.id),
   );
   const monthGroups = useMemo(() => {
     const groups: { label: string; items: Memory[] }[] = [];
@@ -3505,7 +3564,7 @@ export function MemoryGallery() {
           </h2>
           <div
             className={`showcase-strip${showcasePaused ? " is-paused" : ""}`}
-            aria-hidden={coverPool.length === 0}
+            aria-hidden={showcaseList.length === 0}
             onPointerDown={() => {
               if (showcaseResumeRef.current) window.clearTimeout(showcaseResumeRef.current);
               setShowcasePaused(true);
@@ -3518,13 +3577,13 @@ export function MemoryGallery() {
             }}
           >
             <div className="showcase-track">
-              {[...coverPool.slice(0, 8), ...coverPool.slice(0, 8)].map((memory, index) => (
+              {[...showcaseList, ...showcaseList].map((memory, index) => (
                 <button
-                  aria-hidden={index >= Math.min(coverPool.length, 8)}
+                  aria-hidden={index >= showcaseList.length}
                   aria-label={`Buka foto: ${memory.title}`}
                   className="showcase-card"
                   key={`${memory.id}-${index}`}
-                  tabIndex={index >= Math.min(coverPool.length, 8) ? -1 : undefined}
+                  tabIndex={index >= showcaseList.length ? -1 : undefined}
                   onClick={() => setSelected(memory)}
                   style={{ rotate: `${index % 2 ? 2.4 : -2.4}deg` }}
                   type="button"
@@ -3783,27 +3842,7 @@ export function MemoryGallery() {
         id="galeri"
       >
         <div className="album-heading">
-          {coverPool.slice(0, 2).map((memory, index) => (
-            <button
-              aria-label={`Buka foto: ${memory.title}`}
-              className={`galeri-mini galeri-mini-${index === 0 ? "a" : "b"}`}
-              key={memory.id}
-              onClick={() => setSelected(memory)}
-              type="button"
-            >
-              <span aria-hidden="true" className="tape" />
-              <span className="galeri-mini-media">
-                <Image
-                  alt={memory.title}
-                  fill
-                  loading="lazy"
-                  sizes="150px"
-                  src={displayImageUrl(memory)}
-                />
-              </span>
-              <span className="galeri-mini-caption">{memory.title}</span>
-            </button>
-          ))}
+          <GaleriAvatars />
           <div className="album-heading-inner">
             <h2 id="gallery-title">Galeri Kita</h2>
             <div aria-hidden="true" className="heading-underline underline-galeri" />
