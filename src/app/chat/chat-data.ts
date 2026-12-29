@@ -27,7 +27,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     ]
   },
   {
-    "date": "24 Mei · 7:40 PM",
+    "date": "24 Mei",
     "msgs": [
       {
         "from": "hapis",
@@ -36,12 +36,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "uci",
         "text": "ikuttttttt"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 7:41 PM",
-    "msgs": [
+      },
       {
         "from": "uci",
         "text": "main apa maksudnya?"
@@ -49,29 +44,23 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "hapis",
         "text": "main map lain"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 7:42 PM",
-    "msgs": [
+      },
       {
         "from": "uci",
         "text": "enggak pis, aku out karena ngelag td"
       },
       {
         "from": "hapis",
-        "text": "trus kmu main map apa"
+        "text": "wkwk"
       },
       {
         "from": "hapis",
-        "text": "td km main apa"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 7:43 PM",
-    "msgs": [
+        "text": "noouu"
+      },
+      {
+        "from": "hapis",
+        "text": "kalo yusi main map lainn aku ikutttt"
+      },
       {
         "from": "uci",
         "text": "aku aja bingung mau main apa"
@@ -79,29 +68,43 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "uci",
         "text": "mangkanya td join km"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 7:45 PM",
-    "msgs": [
+      },
       {
         "from": "hapis",
         "text": "mainn apa ajaaaa semua map pilihan yusi seru seruuu"
       },
       {
         "from": "hapis",
-        "text": "lesgooo ga sieeee"
+        "text": "lesgooo ga siieee"
+      },
+      {
+        "from": "uci",
+        "text": "apa iyaaaa"
+      },
+      {
+        "from": "uci",
+        "text": "padahal kemarin km aku masukkin ke map dandan"
+      },
+      {
+        "from": "uci",
+        "text": "pokonya semua yg dipili yusi seruuuuuuuu"
+      },
+      {
+        "from": "uci",
+        "text": "gwehh juaraa😎"
+      },
+      {
+        "from": "uci",
+        "text": "tumben bgt muji"
+      },
+      {
+        "from": "uci",
+        "text": "jd merinding"
       },
       {
         "from": "uci",
         "text": "hazzle pasti nyuap"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 7:49 PM",
-    "msgs": [
+      },
       {
         "from": "hapis",
         "text": "gajadiiii pilihannya yusii elekkkk"
@@ -113,737 +116,364 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "hapis",
         "text": "horang dalammm😎"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:04 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "main apa ajaaa yusii"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:05 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "tapi aku takut main map horor"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:06 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "wkwkwkwk jangan yang hororrr"
       },
       {
         "from": "hapis",
-        "text": "yang lucu lucu aja"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:09 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "kmu aja yang pilih"
+        "text": "abisni mingle yuksssss"
       },
       {
         "from": "uci",
-        "text": "aku gatau map yang lucu"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:10 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "okeee"
+        "text": "ini main sekali lagi nemenin mami"
       },
       {
         "from": "hapis",
-        "text": "ayo join akuu"
-      }
-    ]
-  },
-  {
-    "date": "24 Mei · 8:11 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "oke"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:36 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "yusiii"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:41 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "haii"
-      },
-      {
-        "from": "uci",
-        "text": "pis baru bangunn"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:42 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kenapaa"
-      },
-      {
-        "from": "uci",
-        "text": "knp apanyaa"
-      },
-      {
-        "from": "uci",
-        "text": "km ngechat"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:44 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "oh iyaa"
+        "text": "okaii"
       },
       {
         "from": "hapis",
-        "text": "itu aku ngechat di grup"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:45 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "apaansi"
-      },
-      {
-        "from": "hapis",
-        "text": "kamu main sama siapa?"
+        "text": "main tungguletunggule?"
       },
       {
         "from": "uci",
-        "text": "sama temenku"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:46 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "ohh"
+        "text": "tunggule tunggule😭😭"
       },
       {
         "from": "uci",
-        "text": "iyaa"
+        "text": "itu yg kayak di film itukannnn"
       },
       {
         "from": "uci",
-        "text": "sama km jugaa"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:47 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "tapi kamu out tadi"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:48 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "karena km main sama temenmu"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:49 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "yaudaah main bareng"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:50 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis aku masi ngantukk"
+        "text": "apa namanya aku lupa"
       },
       {
         "from": "uci",
-        "text": "km lanjut main aja"
-      },
-      {
-        "from": "uci",
-        "text": "sama temenmu"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:51 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "oke dehh"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:53 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kamu mau join kah"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:54 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "aku mau tdr lagi pis"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:55 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "okeee yusi tidur aja"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:24 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "yusii"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:37 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "haii"
+        "text": "emg gitu lagunya"
       },
       {
         "from": "hapis",
-        "text": "baru bangun kahh"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:38 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "engga"
-      },
-      {
-        "from": "uci",
-        "text": "aku baru selesai"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:39 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "selesai apa"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:41 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "kelas"
+        "text": "zuzurrr aku gatauuu"
       },
       {
         "from": "hapis",
-        "text": "ohh kelas online kah"
-      },
-      {
-        "from": "uci",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:42 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "ohhh"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:43 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "tadi kamu ketiduran kah"
+        "text": "sekarang kahh"
       },
       {
         "from": "hapis",
-        "text": "engga"
+        "text": "ayokkk"
       },
       {
         "from": "hapis",
-        "text": "tadi aku main malem"
-      },
-      {
-        "from": "hapis",
-        "text": "jam 12 aku tdr"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:44 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:45 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:46 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "km marah kah"
-      },
-      {
-        "from": "hapis",
-        "text": "enggak kok"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:47 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "kenapa km marah"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:48 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "aku enggak marahh"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:49 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "km bilang okee"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:50 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "okee apa"
+        "text": "nooo yusii ilangg"
       },
       {
         "from": "uci",
-        "text": "td aku mau main sama temenku"
+        "text": "disconnect td"
       },
       {
         "from": "uci",
-        "text": "kamu bilang okee"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:51 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kan aku emang bilang okee"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:52 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "km ngeledek aku kah"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:53 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "enggak kokk"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:54 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "km marah kan"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:55 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "enggak yusii"
-      },
-      {
-        "from": "hapis",
-        "text": "aku enggak marah"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:56 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "oh yaudahh"
+        "text": "ulangggg"
       },
       {
         "from": "uci",
-        "text": "aku mau main"
+        "text": "km dmn?"
+      }
+    ]
+  },
+  {
+    "date": "8 Juni",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "yusiii mainn ikutttttt"
       },
       {
         "from": "uci",
-        "text": "mau ikut kah"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:57 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "iya mau"
+        "text": "pis nanti ya... aku aku mau off bentar"
       },
       {
         "from": "hapis",
-        "text": "ayo join aku"
-      }
-    ]
-  },
-  {
-    "date": "9 Juni · 6:58 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "okee"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:47 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:48 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kenapa yusii"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:49 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis nanti ikut kah"
+        "text": "noouuu yusiii wantauseeee"
       },
       {
         "from": "hapis",
-        "text": "ikut apa"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:50 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "ada temenku"
+        "text": "yusiii jahadd sungguh tegaa meninggalkan apiss sendirian sebatang karaaa tida berperi kemanusyalan"
       },
       {
         "from": "uci",
-        "text": "mau main"
-      },
-      {
-        "from": "hapis",
-        "text": "ohh"
-      },
-      {
-        "from": "hapis",
-        "text": "aku ikut"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:51 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "oke pis"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:52 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kapan"
-      }
-    ]
-  },
-  {
-    "date": "10 Juni · 3:53 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "nanti"
-      },
-      {
-        "from": "hapis",
-        "text": "oke"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 6:50 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 6:51 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kenapa yusii"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 6:52 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "nanti main kah"
-      },
-      {
-        "from": "hapis",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 6:53 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "jam berapa"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 7:00 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "jam 7"
-      }
-    ]
-  },
-  {
-    "date": "13 Juni · 7:01 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "oke"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:02 AM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:03 AM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kenapa yusii"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:04 AM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "main kahh"
-      },
-      {
-        "from": "hapis",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:05 AM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "ayo"
+        "text": "yushi villain era"
       },
       {
         "from": "uci",
-        "text": "aku udah join"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:06 AM",
-    "msgs": [
+        "text": "klo rame nanti part 2"
+      },
+      {
+        "from": "uci",
+        "text": "ayok maen"
+      },
       {
         "from": "hapis",
-        "text": "okee"
+        "text": "woi yusi wantausennn"
+      },
+      {
+        "from": "hapis",
+        "text": "aku on yusi off"
+      },
+      {
+        "from": "hapis",
+        "text": "yusi on aku off"
+      },
+      {
+        "from": "hapis",
+        "text": "aokawokwoko"
+      },
+      {
+        "from": "uci",
+        "text": "hahaha"
+      },
+      {
+        "from": "uci",
+        "text": "iya jg ya"
       }
     ]
   },
   {
-    "date": "16 Juni · 12:07 AM",
+    "date": "9 Juni",
     "msgs": [
       {
         "from": "uci",
-        "text": "pis itu siapa"
+        "text": "pis aku udh nemu ava yg tinggi bgt itu ehe"
+      },
+      {
+        "from": "uci",
+        "text": "tp napa kakinya patah yak"
+      },
+      {
+        "from": "hapis",
+        "text": "kobisa patahh😭😭😭"
+      },
+      {
+        "from": "hapis",
+        "text": "coba nanti mana biar kuliat avanya"
+      },
+      {
+        "from": "hapis",
+        "text": "masih salah kalikk avanya😭"
+      },
+      {
+        "from": "uci",
+        "text": "kakinya potek"
+      },
+      {
+        "from": "uci",
+        "text": "mungkin keberatan badan"
+      },
+      {
+        "from": "uci",
+        "text": "nanti ya... yushi fashion show, mo pamer"
+      },
+      {
+        "from": "hapis",
+        "text": "yusii sihh keberatan badan"
+      },
+      {
+        "from": "hapis",
+        "text": "diet sana"
+      },
+      {
+        "from": "hapis",
+        "text": "🤣"
+      },
+      {
+        "from": "hapis",
+        "text": "cihh pamer apa kawww"
+      },
+      {
+        "from": "hapis",
+        "text": "ongkeh nantii, aku juga belom bisa sekarang nii"
+      },
+      {
+        "from": "uci",
+        "text": "diet adalah wacana"
+      },
+      {
+        "from": "uci",
+        "text": "itulohh pamer badan yg tinggii"
+      },
+      {
+        "from": "uci",
+        "text": "lebih tinggi dr ava km pokoknya"
+      },
+      {
+        "from": "uci",
+        "text": "yakin deh, pasti gk tenggelam klo ke air"
+      },
+      {
+        "from": "hapis",
+        "text": "jangan wacana donggg"
+      },
+      {
+        "from": "hapis",
+        "text": "yusi harus diet sampe BB nya sampe 1 kg"
+      },
+      {
+        "from": "hapis",
+        "text": "jiersss oawkawok"
+      },
+      {
+        "from": "hapis",
+        "text": "tidak ada yg bisa menandingi ketinggian apisss😠"
+      },
+      {
+        "from": "hapis",
+        "text": "kutimpuk pake bola salju tenggelam awokaoakwa"
+      },
+      {
+        "from": "uci",
+        "text": "km pengin aku malnutrisi ya!"
+      },
+      {
+        "from": "uci",
+        "text": "lihat saja nanti kisanak"
+      },
+      {
+        "from": "uci",
+        "text": "kan ada teknologi namanya hook"
+      },
+      {
+        "from": "uci",
+        "text": "aman itu"
+      },
+      {
+        "from": "uci",
+        "text": "aku mau ganti map habis ini, kalah mulukkk"
+      },
+      {
+        "from": "hapis",
+        "text": "cemennn yusi kalahh"
+      },
+      {
+        "from": "hapis",
+        "text": "😭🤣🤣"
+      },
+      {
+        "from": "hapis",
+        "text": "aku akan menggunakan dewa untuk membuat tinggiku tidak terkalahakan😎😎😁"
+      },
+      {
+        "from": "hapis",
+        "text": "tak sita nanti hookmu"
+      },
+      {
+        "from": "uci",
+        "text": "dewa 19 yaa"
+      },
+      {
+        "from": "uci",
+        "text": "bapak km satpol pp ya"
+      },
+      {
+        "from": "hapis",
+        "text": "dewa 20 soalnya aku belom diitung"
+      },
+      {
+        "from": "hapis",
+        "text": "😁"
+      },
+      {
+        "from": "hapis",
+        "text": "😭😭"
+      },
+      {
+        "from": "uci",
+        "text": "km mah dewi pis"
+      },
+      {
+        "from": "uci",
+        "text": "wkwkwk"
       }
     ]
   },
   {
-    "date": "16 Juni · 12:08 AM",
+    "date": "10 Juni",
     "msgs": [
       {
         "from": "hapis",
-        "text": "temenku"
+        "text": "cariinn map yg seruuu"
+      },
+      {
+        "from": "uci",
+        "text": "map apa yak"
+      },
+      {
+        "from": "uci",
+        "text": "km pis cari"
+      },
+      {
+        "from": "uci",
+        "text": "aku mau dandan doeloe"
+      },
+      {
+        "from": "uci",
+        "text": "ini seruu"
       }
     ]
   },
   {
-    "date": "16 Juni · 12:09 AM",
+    "date": "13 Juni",
     "msgs": [
       {
         "from": "uci",
-        "text": "ohh"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:10 AM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "dia maling"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:11 AM",
-    "msgs": [
+        "text": "cara ngetik dikuning2 gmn"
+      },
       {
         "from": "hapis",
-        "text": "iyaa"
+        "text": "caranya kamu pencet T"
+      },
+      {
+        "from": "hapis",
+        "text": "trus ketikk"
+      },
+      {
+        "from": "uci",
+        "text": "aku udahan dulu yak, besok main lg, makasehhh"
+      },
+      {
+        "from": "hapis",
+        "text": "okee yusii jumpa be"
       }
     ]
   },
   {
-    "date": "16 Juni · 12:12 AM",
+    "date": "16 Juni",
     "msgs": [
+      {
+        "from": "uci",
+        "text": "piss"
+      },
+      {
+        "from": "uci",
+        "text": "jd polisi tuh gmn sihh caranya"
+      },
+      {
+        "from": "uci",
+        "text": "knp tiap sampe tkp gk ada apa2 haha"
+      },
+      {
+        "from": "hapis",
+        "text": "awokawok pekerjaan paling susah tuh memang"
+      },
+      {
+        "from": "hapis",
+        "text": "malingnyaa kan pasti gerak cepatt langsung kabur mereka menghindari polisii aowkok"
+      },
+      {
+        "from": "hapis",
+        "text": "kalo yusi kesusahan ngejar, numpang orang ajaaaa"
+      },
+      {
+        "from": "hapis",
+        "text": "kalo bisa numpang ke yg levelnya tinggiii biasanya mereka jago jagoo"
+      },
       {
         "from": "hapis",
         "text": "cara lihat level orang kamu tahan ` di keyboarddd"
@@ -851,180 +481,305 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "hapis",
         "text": "sebelah kirinya angka 1"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:14 AM",
-    "msgs": [
+      },
       {
         "from": "uci",
-        "text": "ohh iyayak pantes ketinggalan muluk awwkwkwk"
+        "text": "ohh iyayak pantes ketinggalan muluk awkwkwk"
       },
       {
         "from": "uci",
         "text": "mana gatau malingnya yg mana"
-      }
-    ]
-  },
-  {
-    "date": "16 Juni · 12:15 AM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "wkwkwkwk"
-      }
-    ]
-  },
-  {
-    "date": "18 Juni · 3:25 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "yusii"
-      }
-    ]
-  },
-  {
-    "date": "18 Juni · 3:26 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "kenapa pis"
-      }
-    ]
-  },
-  {
-    "date": "18 Juni · 3:27 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "main kah"
-      }
-    ]
-  },
-  {
-    "date": "18 Juni · 3:28 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "18 Juni · 3:29 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "ayo join"
       },
       {
         "from": "uci",
-        "text": "oke"
-      }
-    ]
-  },
-  {
-    "date": "19 Juni · 10:05 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "yusii"
-      }
-    ]
-  },
-  {
-    "date": "19 Juni · 10:06 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "kenapa pis"
-      }
-    ]
-  },
-  {
-    "date": "19 Juni · 10:07 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "main kah"
-      }
-    ]
-  },
-  {
-    "date": "19 Juni · 10:08 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "aku lagi main sama temenku"
-      }
-    ]
-  },
-  {
-    "date": "19 Juni · 10:09 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "ohh oke"
-      }
-    ]
-  },
-  {
-    "date": "20 Juni · 4:43 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "pis"
-      }
-    ]
-  },
-  {
-    "date": "20 Juni · 4:44 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "kenapa yusii"
-      }
-    ]
-  },
-  {
-    "date": "20 Juni · 4:45 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "main kah"
-      }
-    ]
-  },
-  {
-    "date": "20 Juni · 4:46 PM",
-    "msgs": [
-      {
-        "from": "hapis",
-        "text": "iyaa"
-      }
-    ]
-  },
-  {
-    "date": "20 Juni · 4:47 PM",
-    "msgs": [
-      {
-        "from": "uci",
-        "text": "ayo"
+        "text": "tiba2 ditembakin orang terus mati wkwk"
       },
       {
         "from": "hapis",
-        "text": "oke"
+        "text": "kalo kita pegang senjata tu otomatis masuk mode combatt"
+      },
+      {
+        "from": "uci",
+        "text": "oh begituu pantesann"
+      },
+      {
+        "from": "hapis",
+        "text": "aowkaok dan sipil kan sensi banget sama polisii memangg"
+      },
+      {
+        "from": "hapis",
+        "text": "mereka kalo liat polisi mode combat pasti gatel pengen nembakinnn"
+      },
+      {
+        "from": "hapis",
+        "text": "aseliii aku pun masi bingung😭😭"
+      },
+      {
+        "from": "hapis",
+        "text": "malingnya ada bintang di atas kepalanya"
+      },
+      {
+        "from": "hapis",
+        "text": "tapi kayanya kita harus mode combat untuk melihat ada bintangnya apa engga"
+      },
+      {
+        "from": "hapis",
+        "text": "tapi kalo mode combat resiko ditembakin"
+      },
+      {
+        "from": "hapis",
+        "text": "nah plus minus tuh aowkawoka"
+      },
+      {
+        "from": "hapis",
+        "text": "semoga ada maling noob lewat depan yushi"
+      },
+      {
+        "from": "uci",
+        "text": "waktu itu pertama kali jd polisi, baru nyoba megang senjata langsung mati ditembak orang"
+      },
+      {
+        "from": "uci",
+        "text": "kan jd arwah, penasaran g tau apa2"
+      },
+      {
+        "from": "hapis",
+        "text": "awokaow memang susaaa kalo sendirii, saranku cari barengann kalo jadi polisii"
+      },
+      {
+        "from": "hapis",
+        "text": "biar kalo ditembak sipil, yusi ada temen buat lawann"
+      },
+      {
+        "from": "uci",
+        "text": "okeoke sip, makasih infonya"
+      },
+      {
+        "from": "uci",
+        "text": "nyari servernya yg ky gmn?"
+      },
+      {
+        "from": "uci",
+        "text": "aku cm join ulang wkwkwk"
       }
     ]
   },
   {
-    "date": "20 Juni – 15 Agustus",
+    "date": "18 Juni",
     "msgs": [
       {
-        "from": "system",
-        "text": "Tidak ada chat sama sekali, lalu chat lagi 15 Agustus"
+        "from": "uci",
+        "text": "hapiz"
+      },
+      {
+        "from": "uci",
+        "text": "klo mo beli kandang dmn y?"
+      },
+      {
+        "from": "hapis",
+        "text": "di fesbuk jual musang sak kandange"
+      },
+      {
+        "from": "hapis",
+        "text": "akaaowkwo"
+      },
+      {
+        "from": "hapis",
+        "text": "di rumahh yusii"
+      },
+      {
+        "from": "hapis",
+        "text": "yusi uda ada rumah?"
+      },
+      {
+        "from": "hapis",
+        "text": "nah masuk rumah trus pencet ikon rumah di atas tengah"
+      },
+      {
+        "from": "hapis",
+        "text": "trus mengedit"
+      },
+      {
+        "from": "hapis",
+        "text": "truss carii peliharaan kayanya"
+      },
+      {
+        "from": "hapis",
+        "text": "trus taro dehh"
+      },
+      {
+        "from": "uci",
+        "text": "iya besok sekalian cod musang di fesbuk"
+      },
+      {
+        "from": "uci",
+        "text": "edit kandang dulu baru beli pet kan?"
+      },
+      {
+        "from": "uci",
+        "text": "oke2 kucoba ya..."
+      },
+      {
+        "from": "uci",
+        "text": "klo gagal hapis jewer"
+      },
+      {
+        "from": "hapis",
+        "text": "musangnya namanya yusi kannn😏😹"
+      },
+      {
+        "from": "hapis",
+        "text": "kalo berhasil berarti tiumm apisss"
+      },
+      {
+        "from": "hapis",
+        "text": "yeyyyyy😏😏😏"
+      },
+      {
+        "from": "uci",
+        "text": "kata penjualnya sih dikasih nama hapis, udh masuk kk"
+      },
+      {
+        "from": "uci",
+        "text": "berhasil donggg"
+      },
+      {
+        "from": "uci",
+        "text": "udh bisa dibeli pet nya, lucu bgt awkwkwk"
+      },
+      {
+        "from": "uci",
+        "text": "hapis tampol aja udh paling okee"
+      },
+      {
+        "from": "uci",
+        "text": "ini perlu kasih makan atau kenyang sendiri pet nya?"
+      },
+      {
+        "from": "hapis",
+        "text": "mataneeee namanya yusiiii😠😠😠😠"
+      },
+      {
+        "from": "hapis",
+        "text": "yusi beli peliharaan apaaa"
+      },
+      {
+        "from": "hapis",
+        "text": "tinjukkk palak yusiii😠😠"
+      },
+      {
+        "from": "hapis",
+        "text": "bisa dikasi makann tapi sebenernya dia gabisa laperr"
+      },
+      {
+        "from": "hapis",
+        "text": "ngasik makannya kayaknya untuk nambah darah petnya kalo perang"
+      }
+    ]
+  },
+  {
+    "date": "19 Juni",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "pantes kukasih burger gk mau diaa"
+      },
+      {
+        "from": "uci",
+        "text": "tp gk bakal mati kan klo darahnya abis? :("
+      },
+      {
+        "from": "hapis",
+        "text": "pas dipanggil hapis nengok kok musangnya"
+      },
+      {
+        "from": "uci",
+        "text": "td nya mau doberman, tp gak ada yg item, jd aku beli kucing putih"
+      },
+      {
+        "from": "uci",
+        "text": "katanya kucing putih paling bloon"
+      },
+      {
+        "from": "hapis",
+        "text": "gak mau karena yg ngasi yusii, kalo hapis yg ngasi pasti mau tuu😏😎"
+      },
+      {
+        "from": "hapis",
+        "text": "amann kalo mati bisa idup sendiriii"
+      },
+      {
+        "from": "hapis",
+        "text": "tapi kayanya walaupun darahmya 0 tetep ngga mati deh"
+      },
+      {
+        "from": "hapis",
+        "text": "yusiiiiii😠😠😠😠"
+      },
+      {
+        "from": "hapis",
+        "text": "cocokkk pemiliknya juga plenger"
+      },
+      {
+        "from": "hapis",
+        "text": "kombo maut bloon dan plenger😹😭"
+      },
+      {
+        "from": "uci",
+        "text": "mau apa nih? muntah maksudnya? 🤓"
+      },
+      {
+        "from": "uci",
+        "text": "tahan banting jg"
+      },
+      {
+        "from": "uci",
+        "text": "kita cm bisa punya 1 pet?"
+      },
+      {
+        "from": "hapis",
+        "text": "😈"
+      },
+      {
+        "from": "uci",
+        "text": "siapa yg plenger? a. hapis b. hapis c. hapis"
+      }
+    ]
+  },
+  {
+    "date": "20 Juni",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "mau gigit yusiiiii😠😠😠"
+      },
+      {
+        "from": "hapis",
+        "text": "bisaaa banyakkk"
+      },
+      {
+        "from": "hapis",
+        "text": "kalo ada duwitnyaa"
+      },
+      {
+        "from": "hapis",
+        "text": "mahal jierss harga pet😭"
+      },
+      {
+        "from": "hapis",
+        "text": "yg plenger yusiiii yaaaa😠😠😠😠"
+      },
+      {
+        "from": "uci",
+        "text": "beli yg harganya standar, masih kok duitnya"
+      },
+      {
+        "from": "hapis",
+        "text": "gamao"
+      },
+      {
+        "from": "uci",
+        "text": "ini pencemaran nama baik yushi, harus dilaporkan"
       }
     ]
   },
@@ -1097,7 +852,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "map resing inii jangan aowkaowk"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "matanee"
       }
     ]
