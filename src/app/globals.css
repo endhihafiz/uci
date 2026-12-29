@@ -3732,3 +3732,40 @@ body {
 
 .carousel-dots::-webkit-scrollbar { display: none; }
 .carousel-dot { flex: 0 0 auto; }
+
+/* Sampul hidup (2026-12-29): polaroid jalan nonstop ke kiri,
+   judul Hapis Uci berwarna goyang-goyang. CSS saja, ringan. */
+@keyframes showcase-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - clamp(7px, 1.5vw, 15px))); }
+}
+.showcase-strip {
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+.showcase-strip:active { cursor: grabbing; }
+.showcase-track {
+  padding-inline: 0;
+  animation: showcase-marquee 32s linear infinite;
+  will-change: transform;
+}
+.showcase-strip:hover .showcase-track,
+.showcase-strip.is-paused .showcase-track {
+  animation-play-state: paused;
+}
+@keyframes showcase-letter-dance {
+  0%, 100% { transform: translateY(0) rotate(-2deg); color: #b4552d; }
+  25% { transform: translateY(-0.06em) rotate(2deg); color: #c94f6d; }
+  50% { transform: translateY(0.03em) rotate(-1deg); color: #d9a441; }
+  75% { transform: translateY(-0.05em) rotate(1.5deg); color: #7d9b76; }
+}
+.showcase-letter {
+  display: inline-block;
+  animation: showcase-letter-dance 3.2s ease-in-out infinite;
+  transform-origin: 50% 85%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-track, .showcase-letter { animation: none; }
+  .showcase-letter { color: var(--accent-strong); }
+}
