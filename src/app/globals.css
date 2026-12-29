@@ -3769,3 +3769,51 @@ body {
   .showcase-track, .showcase-letter { animation: none; }
   .showcase-letter { color: var(--accent-strong); }
 }
+
+/* Warna hangat bagian bawah + judul Galeri (2026-12-29):
+   palet sama dengan judul sampul, teks tetap gelap terbaca. */
+@keyframes heading-color-flow {
+  0%, 100% { background-position: 0% 50%; transform: rotate(-1deg) translateY(0); }
+  50% { background-position: 100% 50%; transform: rotate(1deg) translateY(-3px); }
+}
+.album-heading h2,
+.catatan-section h2,
+.tentang-section h2,
+.site-footer-name {
+  display: inline-block;
+  background: linear-gradient(90deg, #b4552d, #c94f6d, #d9a441, #7d9b76, #b4552d);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: heading-color-flow 6s ease-in-out infinite;
+}
+.tentang-section h2 { animation-delay: -2s; }
+.site-footer-name { animation-delay: -3.5s; }
+.underline-galeri { background: linear-gradient(90deg, #c94f6d, #d9a441); }
+.underline-catatan { background: linear-gradient(90deg, #d9a441, #7d9b76); }
+.underline-tentang { background: linear-gradient(90deg, #7d9b76, #c94f6d); }
+.catatan-section .sticky-note { color: #453124; }
+.catatan-section .note-yellow { background: #fdf0c2; }
+.catatan-section .note-pink { background: #fbe3e8; }
+.catatan-section .note-sage { background: #e4efdd; }
+.catatan-section .sticky-note h3 { color: #8a3b1e; }
+.catatan-section .note-pink h3 { color: #9c3350; }
+.catatan-section .note-sage h3 { color: #47663f; }
+.tentang-card {
+  background: linear-gradient(160deg, #fff7e8, #fdeef1 55%, #eef5e6);
+  border-color: rgba(180, 85, 45, 0.35);
+}
+.tentang-section p { color: #5d4632; }
+.tentang-names .name-hapis { background: #fbe3e8; color: #9c3350; }
+.tentang-names .name-uci { background: #e4efdd; color: #47663f; }
+.tentang-flower { color: #d9a441; }
+.site-footer {
+  background: linear-gradient(180deg, transparent, #fdeeda 45%, #fbe3e8);
+  border-top-color: rgba(180, 85, 45, 0.35);
+}
+.site-footer p { color: #5d4632; }
+@media (prefers-reduced-motion: reduce) {
+  .album-heading h2, .catatan-section h2,
+  .tentang-section h2, .site-footer-name { animation: none; }
+}
