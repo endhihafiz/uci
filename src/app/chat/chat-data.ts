@@ -50,7 +50,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "enggak pis, aku out karena ngelag td"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "wkwk"
       },
       {
@@ -122,7 +122,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "abisni mingle yuksssss"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ini main sekali lagi nemenin mami"
       },
       {
@@ -130,19 +130,19 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "okaii"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "main tungguletunggule?"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "tunggule tunggule😭😭"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "itu yg kayak di film itukannnn"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "apa namanya aku lupa"
       },
       {
@@ -170,7 +170,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "disconnect td"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ulangggg"
       },
       {
@@ -413,7 +413,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "aku mau dandan doeloe"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ini seruu"
       }
     ]
@@ -531,7 +531,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "nah plus minus tuh aowkawoka"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "semoga ada maling noob lewat depan yushi"
       },
       {
@@ -689,7 +689,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "tp gk bakal mati kan klo darahnya abis? :("
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "pas dipanggil hapis nengok kok musangnya"
       },
       {
@@ -737,7 +737,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "kita cm bisa punya 1 pet?"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "😈"
       },
       {
