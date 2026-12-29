@@ -10,7 +10,7 @@ import {
 // Presigned URL unggahan video admin ke Cloudflare R2. Tipe dan ukuran
 // divalidasi di sini dan ikut ditandatangani.
 
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
   "video/mp4": "mp4",
   "video/quicktime": "mov",
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     body.size > MAX_VIDEO_BYTES
   ) {
     return NextResponse.json(
-      { error: "Format video tidak didukung atau ukurannya melebihi 50 MB." },
+      { error: "Format video tidak didukung atau ukurannya melebihi 500 MB." },
       { status: 400 },
     );
   }
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
     path,
     body.contentType,
     body.size,
-    1800,
+    3600,
   );
 
   return NextResponse.json({
