@@ -103,9 +103,8 @@ begin
     from public.memory_comments parent
     where parent.id = new.parent_comment_id
       and parent.memory_id = new.memory_id
-      and parent.parent_comment_id is null
   ) then
-    raise exception 'Replies must reference a top-level comment';
+    raise exception 'Replies must reference a comment on the same memory';
   end if;
 
   return new;
