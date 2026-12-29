@@ -3795,6 +3795,12 @@ body {
 .tentang-section h2,
 .site-footer-name {
   display: inline-block;
+  /* Font tulisan tangan miring: goresan huruf terakhir menjorok
+     melewati kotak teks, dan background-clip:text memotongnya.
+     Padding memberi ruang, margin negatif menjaga posisi tengah. */
+  padding: 0.08em 0.22em;
+  margin-inline: -0.22em;
+  overflow: visible;
   background: linear-gradient(90deg, #8a4a2b, #b4552d, #a85a38, #8a4a2b);
   background-size: 220% 100%;
   -webkit-background-clip: text;
@@ -3830,4 +3836,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .album-heading h2, .catatan-section h2,
   .tentang-section h2, .site-footer-name { animation: none; }
+}
+
+/* Judul sampul Hapis Uci: ruang ekstra supaya huruf terakhir
+   font miring tidak terpotong saat goyang. */
+.showcase-word {
+  padding-inline: 0.14em;
+  overflow: visible;
 }
