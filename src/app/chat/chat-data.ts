@@ -60,7 +60,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "enggak pis, aku out karena ngelag td"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "trus kmu main map apa"
       }
     ]
@@ -1021,6 +1021,183 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "hapis",
         "text": "oke"
+      }
+    ]
+  },
+  {
+    "date": "20 Juni – 15 Agustus",
+    "msgs": [
+      {
+        "from": "system",
+        "text": "Tidak ada chat sama sekali, lalu chat lagi 15 Agustus"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 12:48 PM",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "woii yusi wan tausennn mainnnnnnnnn"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 1:06 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "main apaaaa"
+      },
+      {
+        "from": "uci",
+        "text": "eh agak nantian deng😁"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 1:07 PM",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "oke"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:31 PM",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "woii yusiii mainnnn"
+      },
+      {
+        "from": "hapis",
+        "text": "cariin map"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:35 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "nyari di hongkong"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:37 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "itu km main map ap?"
+      },
+      {
+        "from": "hapis",
+        "text": "cariinnnnnn"
+      },
+      {
+        "from": "hapis",
+        "text": "map resing inii jangan aowkaowk"
+      },
+      {
+        "from": "uci",
+        "text": "matanee"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:39 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "hmmm dibayar brp nih"
+      },
+      {
+        "from": "uci",
+        "text": "balapan ya itu"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:45 PM",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "pe balapppp"
+      },
+      {
+        "from": "hapis",
+        "text": "yusi suka balap gaaa"
+      },
+      {
+        "from": "hapis",
+        "text": "bayar 2m"
+      },
+      {
+        "from": "hapis",
+        "text": "makasih mas"
+      },
+      {
+        "from": "hapis",
+        "text": "aowkoawko"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 7:58 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "td y pis ada map spiderman"
+      },
+      {
+        "from": "uci",
+        "text": "kayaknya lucu"
+      },
+      {
+        "from": "uci",
+        "text": "nnt ah cuba"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 8:24 PM",
+    "msgs": [
+      {
+        "from": "hapis",
+        "text": "wehhh galiat notifmuu"
+      },
+      {
+        "from": "hapis",
+        "text": "aku main sama temen sekolaku duluuu"
+      },
+      {
+        "from": "hapis",
+        "text": "nanti cuba spidermann"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 8:27 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "wokeyy 🙌"
+      }
+    ]
+  },
+  {
+    "date": "15 Agustus · 8:28 PM",
+    "msgs": [
+      {
+        "from": "uci",
+        "text": "inget gk pas san aurie aku nyetirnya gmn? ☺"
+      },
+      {
+        "from": "uci",
+        "text": "minimal emas 74kg lah ya"
       }
     ]
   }
