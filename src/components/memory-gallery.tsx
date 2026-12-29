@@ -325,12 +325,6 @@ async function uploadPlaybackVariant(
   }
 }
 
-// Sumber putar detail: langsung dari R2 sesuai kualitas pilihan
-// (Ringan = varian putar ringan, Asli = file asli). Bila r2.dev
-// terblokir di jaringan pengunjung, onError mundur ke proxy
-// /api/original untuk kualitas yang sama.
-type VideoQuality = "ringan" | "asli";
-const VIDEO_QUALITY_KEY = "uci-video-quality";
 // Judul kenangan tertentu ditampilkan dengan judul baru pilihan Hapis
 // (2026-12-28), tanpa mengubah data aslinya di database.
 const TITLE_OVERRIDES = new Map([
@@ -343,174 +337,32 @@ function withTitleOverride(memory: Memory): Memory {
   const override = TITLE_OVERRIDES.get(memory.title.trim().toLowerCase());
   return override ? { ...memory, title: override } : memory;
 }
-// Video tertentu selalu diputar kualitas asli, tanpa versi ringan
-// (permintaan Hapis 2026-12-28 untuk video ini, judul lama dan baru).
-const ORIGINAL_ONLY_VIDEO_TITLES = new Set([
-  "gaada kiri tanpa kanan",
-  "gaada kiri tanpa kanan, gaada uciii tanpa haphap😎",
-]);
-function isOriginalOnlyVideo(memory: Memory): boolean {
-  return ORIGINAL_ONLY_VIDEO_TITLES.has(memory.title.trim().toLowerCase());
-}
 const playbackSrcCache = new Map<string, string>();
 
-function formatVideoSize(bytes: number | null): string {
-  if (!bytes || bytes <= 0) return "";
-  const mb = bytes / (1024 * 1024);
-  return ` · ${mb.toFixed(mb < 10 ? 1 : 0).replace(".", ",")} MB`;
-}
-
 function DetailVideo({ memory }: { memory: Memory }) {
-  const originalOnly = isOriginalOnlyVideo(memory);
+  // Kartu galeri memakai poster ringan; begitu diklik, video selalu
+  // diputar dari file asli (tanpa pilihan Ringan/Asli). Bila domain
+  // media langsung terblokir, onError mundur ke proxy domain sendiri.
   const proxyOriginal = `/api/original?id=${memory.id}`;
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const resumeRef = useRef<{ time: number; playing: boolean } | null>(null);
-  const [quality, setQuality] = useState<VideoQuality>(() => {
-    try {
-      return window.localStorage.getItem(VIDEO_QUALITY_KEY) === "asli"
-        ? "asli"
-        : "ringan";
-    } catch {
-      return "ringan";
-    }
-  });
-  const [sizes, setSizes] = useState<{ ringan: number | null; asli: number | null }>({
-    ringan: null,
-    asli: null,
-  });
-  const [variantKnown, setVariantKnown] = useState<boolean | null>(null);
-
-  // Ukuran + keberadaan varian ringan dicek lewat proxy (HEAD),
-  // supaya label pill akurat dan Ringan nonaktif bila tak ada varian.
-  useEffect(() => {
-    let active = true;
-    const head = async (url: string) => {
-      try {
-        const res = await fetch(url, { method: "HEAD" });
-        if (!res.ok) return null;
-        const len = Number(res.headers.get("content-length"));
-        return Number.isFinite(len) && len > 0 ? len : -1;
-      } catch {
-        return null;
-      }
-    };
-    void (async () => {
-      const [ringan, asli] = await Promise.all([
-        originalOnly ? Promise.resolve(null) : head(`${proxyOriginal}&variant=playback`),
-        head(proxyOriginal),
-      ]);
-      if (!active) return;
-      setVariantKnown(ringan !== null);
-      setSizes({
-        ringan: ringan && ringan > 0 ? ringan : null,
-        asli: asli && asli > 0 ? asli : null,
-      });
-    })();
-    return () => { active = false; };
-  }, [proxyOriginal, originalOnly]);
-
-  const effectiveQuality: VideoQuality = originalOnly
-    ? "asli"
-    : quality === "ringan" && variantKnown === false
-      ? "asli"
-      : quality;
-
-  const chain = useMemo(() => {
-    const tester =
-      typeof document !== "undefined" ? document.createElement("video") : null;
-    const variants = directPlaybackVariantUrls(memory).filter((url) => {
-      if (!tester) return url.endsWith(".mp4");
-      const type = url.endsWith(".webm") ? "video/webm" : "video/mp4";
-      return tester.canPlayType(type) !== "";
-    });
-    const list =
-      effectiveQuality === "ringan"
-        ? [...variants, `${proxyOriginal}&variant=playback`]
-        : [memory.image_url, proxyOriginal];
-    return list.filter((url, i, arr) => url && arr.indexOf(url) === i);
-  }, [memory, proxyOriginal, effectiveQuality]);
-
+  const chain = useMemo(
+    () => [memory.image_url, proxyOriginal].filter((url, i, arr) => url && arr.indexOf(url) === i),
+    [memory.image_url, proxyOriginal],
+  );
   const [index, setIndex] = useState(0);
   const src = chain[Math.min(index, chain.length - 1)];
-
-  const chooseQuality = (next: VideoQuality) => {
-    if (originalOnly || next === effectiveQuality) return;
-    const video = videoRef.current;
-    if (video) {
-      resumeRef.current = { time: video.currentTime, playing: !video.paused };
-    }
-    setIndex(0);
-    setQuality(next);
-    try { window.localStorage.setItem(VIDEO_QUALITY_KEY, next); } catch { /* abaikan */ }
-  };
-
   return (
-    <>
-      <video
-        aria-label={memory.title}
-        className="detail-video"
-        controls
-        key={`${memory.id}-${effectiveQuality}`}
-        onCanPlay={() => playbackSrcCache.set(memory.id, src)}
-        onError={() => {
-          if (index < chain.length - 1) {
-            const video = videoRef.current;
-            if (video) {
-              resumeRef.current = { time: video.currentTime, playing: !video.paused };
-            }
-            setIndex(index + 1);
-          } else if (effectiveQuality === "ringan") {
-            // Varian ringan gagal semua: mundur ke file asli.
-            chooseQuality("asli");
-          }
-        }}
-        onLoadedMetadata={(event) => {
-          const resume = resumeRef.current;
-          if (!resume) return;
-          resumeRef.current = null;
-          const video = event.currentTarget;
-          if (resume.time > 0 && Number.isFinite(video.duration)) {
-            video.currentTime = Math.min(resume.time, Math.max(0, video.duration - 0.1));
-          }
-          if (resume.playing) void video.play().catch(() => {});
-        }}
-        playsInline
-        poster={memory.display_url ? `/api/original?id=${memory.id}&variant=poster` : undefined}
-        preload="metadata"
-        ref={videoRef}
-        src={src}
-      />
-      {originalOnly ? (
-        <div aria-label="Kualitas video" className="video-quality" role="group">
-          <span className="video-quality-label">Kualitas</span>
-          <span aria-pressed="true" className="video-quality-pill is-active">
-            Asli{formatVideoSize(sizes.asli)}
-          </span>
-        </div>
-      ) : (
-      <div aria-label="Kualitas video" className="video-quality" role="group">
-        <span className="video-quality-label">Kualitas</span>
-        <button
-          aria-pressed={effectiveQuality === "ringan"}
-          className={`video-quality-pill${effectiveQuality === "ringan" ? " is-active" : ""}`}
-          disabled={variantKnown === false}
-          onClick={() => chooseQuality("ringan")}
-          title={variantKnown === false ? "Video ini belum punya versi ringan" : undefined}
-          type="button"
-        >
-          Ringan{formatVideoSize(sizes.ringan)}
-        </button>
-        <button
-          aria-pressed={effectiveQuality === "asli"}
-          className={`video-quality-pill${effectiveQuality === "asli" ? " is-active" : ""}`}
-          onClick={() => chooseQuality("asli")}
-          type="button"
-        >
-          Asli{formatVideoSize(sizes.asli)}
-        </button>
-      </div>
-      )}
-    </>
+    <video
+      aria-label={memory.title}
+      className="detail-video"
+      controls
+      key={memory.id}
+      onCanPlay={() => playbackSrcCache.set(memory.id, src)}
+      onError={() => { if (index < chain.length - 1) setIndex(index + 1); }}
+      playsInline
+      poster={memory.display_url ? `/api/original?id=${memory.id}&variant=poster` : undefined}
+      preload="metadata"
+      src={src}
+    />
   );
 }
 
@@ -1591,9 +1443,10 @@ function MemoryLightbox({
                         alt={`${memory.title} foto ${index + 1} dari ${photos.length}`}
                         fill
                         preload={index === 0}
-                        quality={90}
+                        quality={100}
                         sizes="(max-width: 620px) calc(100vw - 68px), 524px"
-                        src={photo.display_url || photo.url}
+                        src={index === safePhotoIndex ? photo.url : photo.display_url || photo.url}
+                        unoptimized={index === safePhotoIndex}
                       />
                     </span>
                   ))}
@@ -1648,9 +1501,10 @@ function MemoryLightbox({
                 alt={memory.title}
                 fill
                 preload
-                quality={90}
+                quality={100}
                 sizes="(max-width: 620px) calc(100vw - 68px), 524px"
-                src={displayImageUrl(memory)}
+                src={memory.image_url}
+                unoptimized
               />
             )}
             {memory.is_favorite && (
