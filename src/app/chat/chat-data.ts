@@ -60,18 +60,18 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "enggak pis, aku out karena ngelag td"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "trus kmu main map apa"
+      },
+      {
+        "from": "hapis",
+        "text": "td km main apa"
       }
     ]
   },
   {
     "date": "24 Mei · 7:43 PM",
     "msgs": [
-      {
-        "from": "hapis",
-        "text": "td km main apa"
-      },
       {
         "from": "uci",
         "text": "aku aja bingung mau main apa"
@@ -214,14 +214,9 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
       {
         "from": "uci",
         "text": "knp apanyaa"
-      }
-    ]
-  },
-  {
-    "date": "8 Juni · 7:43 PM",
-    "msgs": [
+      },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "km ngechat"
       }
     ]
@@ -230,11 +225,11 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:44 PM",
     "msgs": [
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "oh iyaa"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "itu aku ngechat di grup"
       }
     ]
@@ -243,15 +238,15 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:45 PM",
     "msgs": [
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "apaansi"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "kamu main sama siapa?"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "sama temenku"
       }
     ]
@@ -260,7 +255,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:46 PM",
     "msgs": [
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ohh"
       },
       {
@@ -268,7 +263,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "iyaa"
       },
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "sama km jugaa"
       }
     ]
@@ -277,7 +272,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:47 PM",
     "msgs": [
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "tapi kamu out tadi"
       }
     ]
@@ -286,7 +281,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:48 PM",
     "msgs": [
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "karena km main sama temenmu"
       }
     ]
@@ -295,7 +290,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "8 Juni · 7:49 PM",
     "msgs": [
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "yaudaah main bareng"
       }
     ]
@@ -427,19 +422,19 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "9 Juni · 6:43 PM",
     "msgs": [
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "tadi kamu ketiduran kah"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "engga"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "tadi aku main malem"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "jam 12 aku tdr"
       }
     ]
@@ -593,7 +588,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "iya mau"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "ayo join aku"
       }
     ]
@@ -602,7 +597,7 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
     "date": "9 Juni · 6:58 PM",
     "msgs": [
       {
-        "from": "hapis",
+        "from": "uci",
         "text": "okee"
       }
     ]
