@@ -4,14 +4,11 @@ import { useEffect, useState } from "react";
 import { chatGroups as groups } from "./chat-data";
 
 export default function ChatPage() {
-  const [dark, setDark] = useState(true);
   const [avatars, setAvatars] = useState<{ hapis?: string; uci?: string }>({});
   useEffect(() => {
     fetch("/api/roblox-avatars").then(r => r.json()).then(d => setAvatars(d)).catch(() => {});
   }, []);
-  const c = dark
-    ? { bg:"#0f1013", panel:"#17181d", side:"#121318", text:"#f2f3f5", muted:"#9aa0aa", bubble:"#2b2d33", border:"#26282f", input:"#1b1c21" }
-    : { bg:"#f4f4f6", panel:"#ffffff", side:"#eceef2", text:"#17181d", muted:"#6b7280", bubble:"#e8eaef", border:"#dde1e8", input:"#ffffff" };
+  const c = { bg:"#f4f4f6", panel:"#ffffff", side:"#eceef2", text:"#17181d", muted:"#6b7280", bubble:"#e8eaef", border:"#dde1e8", input:"#ffffff" };
   return (
     <div className="chat-page" style={{ background:c.bg, color:c.text, minHeight:"100dvh", fontFamily:"var(--font-sans),system-ui,sans-serif" }}>
       <style>{`.site-footer{display:none!important}.site-main{padding:0!important;max-width:none!important}`}</style>
@@ -31,7 +28,6 @@ export default function ChatPage() {
             <a href="/" aria-label="Kembali" style={{color:c.text,textDecoration:"none",fontSize:22}}>←</a>
             {avatars.uci && <img src={avatars.uci} alt="Uci" width={44} height={44} style={{borderRadius:"50%",objectFit:"cover"}}/>}
             <div style={{flex:1,minWidth:0}}><strong style={{fontSize:19}}>uciiii</strong><div style={{color:c.muted,fontSize:13}}>Tepercaya • Chat tanpa filter</div></div>
-            <button onClick={()=>setDark(!dark)} aria-label="Ganti mode terang gelap" style={{background:c.bubble,color:c.text,border:0,borderRadius:999,padding:"9px 14px",fontWeight:800,cursor:"pointer"}}>{dark?"☀️ Terang":"🌙 Gelap"}</button>
           </header>
           <div style={{ flex:1, overflowY:"auto", padding:"22px 18px 30px" }}>
             <p style={{textAlign:"center",color:c.muted,fontWeight:700}}>Percakapan pertama dengan uciiii</p>
