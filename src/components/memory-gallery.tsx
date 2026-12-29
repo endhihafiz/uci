@@ -33,7 +33,6 @@ import type { Memory, MemoryComment, MemoryMediaItem } from "@/types/memory";
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
-const MAX_FILES = 6;
 const IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -2255,6 +2254,7 @@ export function MemoryGallery() {
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadStatus, setVideoUploadStatus] = useState("");
+  const [photoUploadStatus, setPhotoUploadStatus] = useState("");
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(true);
   const [missingVariables, setMissingVariables] = useState<string[]>([]);
@@ -2923,11 +2923,6 @@ export function MemoryGallery() {
 
   function chooseFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(event.target.files ?? []);
-    if (selectedFiles.length > MAX_FILES) {
-      toast.error(`Maksimal ${MAX_FILES} foto sekali unggah.`);
-      event.target.value = "";
-      return;
-    }
     const invalid = selectedFiles.find(
       (file) => !IMAGE_TYPES.has(file.type) || file.size > MAX_FILE_SIZE,
     );
@@ -2940,7 +2935,19 @@ export function MemoryGallery() {
       event.target.value = "";
       return;
     }
-    setFiles(selectedFiles);
+    // Tanpa batas jumlah: pilihan berikutnya menambah, bukan mengganti.
+    setFiles((current) => {
+      const seen = new Set(
+        current.map((file) => `${file.name}-${file.size}-${file.lastModified}`),
+      );
+      return [
+        ...current,
+        ...selectedFiles.filter(
+          (file) => !seen.has(`${file.name}-${file.size}-${file.lastModified}`),
+        ),
+      ];
+    });
+    event.target.value = "";
   }
 
   function chooseVideo(event: React.ChangeEvent<HTMLInputElement>) {
@@ -3142,12 +3149,16 @@ export function MemoryGallery() {
     }
 
     setUploading(true);
+    setPhotoUploadStatus(`Mengunggah foto 1 dari ${files.length}...`);
     const failures: string[] = [];
     const failedFiles: File[] = [];
     const uploadedItems: MemoryMediaItem[] = [];
 
     try {
-      for (const file of files) {
+      for (const [fileIndex, file] of files.entries()) {
+        setPhotoUploadStatus(
+          `Mengunggah foto ${fileIndex + 1} dari ${files.length}...`,
+        );
         // Minta presigned URL ke server, lalu unggah file aslinya
         // langsung ke R2 tanpa kompresi.
         let imageUrl = "";
@@ -3284,6 +3295,7 @@ export function MemoryGallery() {
       );
     } finally {
       setUploading(false);
+      setPhotoUploadStatus("");
     }
   }
 
@@ -3599,7 +3611,7 @@ export function MemoryGallery() {
             </div>
             <p className="upload-kind-hint">
               {uploadKind === "photo"
-                ? "1–6 foto sekaligus, banyak foto jadi satu postingan geser."
+                ? "Foto sebanyak apa pun, semuanya jadi satu postingan geser."
                 : "1 video maks. 500 MB, kualitas asli tetap disimpan."}
             </p>
             {uploadKind === "photo" && (
@@ -3646,8 +3658,8 @@ export function MemoryGallery() {
                         : "Tempel foto Roblox kalian di sini"}
                     </strong>
                     <small>
-                      JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto · hingga
-                      6 foto, banyak foto jadi satu postingan geser
+                      JPG, PNG, WebP, AVIF, GIF · maks. 10 MB per foto ·
+                      jumlah foto bebas, jadi satu postingan geser
                     </small>
                   </span>
                   <span className="secondary-button">Pilih foto</span>
@@ -3656,10 +3668,10 @@ export function MemoryGallery() {
 
               {previews.length > 0 && (
                 <div aria-label="Pratinjau foto" className="upload-preview">
-                  {previews.map(({ file, url }) => (
+                  {previews.map(({ file, url }, previewIndex) => (
                     <div
                       className="upload-preview-item"
-                      key={`${file.name}-${file.lastModified}`}
+                      key={`${file.name}-${file.lastModified}-${previewIndex}`}
                     >
                       {/* Local preview URLs are intentionally not passed through the remote image optimizer. */}
                       <Image
@@ -3684,7 +3696,7 @@ export function MemoryGallery() {
                 disabled={uploading}
                 type="submit"
               >
-                {uploading ? "Menempel..." : "Tempel ke buku"}
+                {uploading ? photoUploadStatus || "Menempel..." : "Tempel ke buku"}
               </button>
             </form>
             )}
