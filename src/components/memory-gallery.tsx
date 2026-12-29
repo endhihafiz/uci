@@ -825,8 +825,12 @@ function MemoryLightbox({
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState("");
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const rootComments = useMemo(
-    () => comments.filter((comment) => comment.parent_comment_id === null),
+    () =>
+      comments
+        .filter((comment) => comment.parent_comment_id === null)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [comments],
   );
   const repliesByParent = useMemo(() => {
@@ -866,6 +870,7 @@ function MemoryLightbox({
     setReplyingToId(null);
     setSubmittingComment(false);
     setDeletingCommentId("");
+    setCollapsedIds(new Set());
   }
 
   useEffect(() => {
@@ -914,47 +919,23 @@ function MemoryLightbox({
       }
 
       try {
+        // Semua komentar satu foto sekaligus, berapa pun dalamnya
+        // balasan berjenjang; pohonnya disusun di browser.
         const { data, error } = await supabase
           .from("memory_comments")
           .select(
             "id,memory_id,parent_comment_id,author_name,content,created_at",
           )
-          .is("parent_comment_id", null)
           .eq("memory_id", memory.id)
-          .order("created_at", { ascending: false })
-          .limit(50);
+          .order("created_at", { ascending: true })
+          .limit(1000);
 
         if (!active) return;
         if (error) {
           setCommentsError(error.message);
           return;
         }
-
-        const roots = data as MemoryComment[];
-        if (!roots.length) {
-          setComments([]);
-          return;
-        }
-
-        const { data: replies, error: repliesError } = await supabase
-          .from("memory_comments")
-          .select(
-            "id,memory_id,parent_comment_id,author_name,content,created_at",
-          )
-          .in(
-            "parent_comment_id",
-            roots.map((comment) => comment.id),
-          )
-          .eq("memory_id", memory.id)
-          .order("created_at", { ascending: true });
-
-        if (!active) return;
-        if (repliesError) {
-          setComments(roots);
-          setCommentsError(`Balasan gagal dimuat: ${repliesError.message}`);
-        } else {
-          setComments([...roots, ...(replies as MemoryComment[])]);
-        }
+        setComments(data as MemoryComment[]);
       } catch (error) {
         if (active) {
           setCommentsError(
@@ -987,19 +968,24 @@ function MemoryLightbox({
       // Menghapus komentar induk ikut menghapus balasannya (cascade di
       // database), jadi angka di kartu berkurang sejumlah baris yang
       // benar-benar hilang, bukan selalu satu.
-      const removedCount = comments.filter(
-        (item) =>
-          item.id === comment.id ||
-          (comment.parent_comment_id === null &&
-            item.parent_comment_id === comment.id),
-      ).length;
+      const removedIds = new Set<string>([comment.id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const item of comments) {
+          if (
+            item.parent_comment_id &&
+            removedIds.has(item.parent_comment_id) &&
+            !removedIds.has(item.id)
+          ) {
+            removedIds.add(item.id);
+            grew = true;
+          }
+        }
+      }
+      const removedCount = removedIds.size;
       setComments((current) =>
-        current.filter(
-          (item) =>
-            item.id !== comment.id &&
-            (comment.parent_comment_id !== null ||
-              item.parent_comment_id !== comment.id),
-        ),
+        current.filter((item) => !removedIds.has(item.id)),
       );
       if (removedCount > 0) onCommentCountChange(memory.id, -removedCount);
       toast.success("Komentar dihapus.");
@@ -1052,7 +1038,11 @@ function MemoryLightbox({
         .single();
 
       if (error) {
-        toast.error(`Komentar gagal dikirim: ${error.message}`);
+        toast.error(
+          /top-level/i.test(error.message)
+            ? "Balasan berjenjang belum aktif di database, jalankan SQL komentar berjenjang di Supabase dulu yaa."
+            : `Komentar gagal dikirim: ${error.message}`,
+        );
       } else {
         const newComment = data as MemoryComment;
         setComments((current) => [...current, newComment]);
@@ -1075,6 +1065,103 @@ function MemoryLightbox({
     } finally {
       setSubmittingComment(false);
     }
+  }
+
+
+  function renderComment(comment: MemoryComment, depth: number): React.ReactNode {
+    const replies = repliesByParent.get(comment.id) ?? [];
+    const collapsed = collapsedIds.has(comment.id);
+    return (
+      <article
+        className={`comment-item${depth > 0 ? " comment-reply-item" : ""}`}
+        key={comment.id}
+        style={{ marginLeft: Math.min(depth, 4) * 14 }}
+      >
+        <div className="comment-line">
+          <strong className="comment-who">
+            {comment.author_name.trim() || "Teman"}
+          </strong>
+          <time className="comment-timestamp" dateTime={comment.created_at}>
+            {formatCommentTimestamp(comment.created_at)}
+          </time>
+          {adminMode && (
+            <button
+              aria-label="Hapus komentar"
+              className="comment-delete"
+              disabled={deletingCommentId === comment.id}
+              onClick={() => void deleteComment(comment)}
+              type="button"
+            >
+              <Trash2 size={12} />
+            </button>
+          )}
+        </div>
+        <p>{comment.content}</p>
+        <button
+          aria-controls={`reply-form-${comment.id}`}
+          aria-expanded={replyingToId === comment.id}
+          className="comment-reply-toggle"
+          onClick={() => {
+            setReplyingToId((current) =>
+              current === comment.id ? null : comment.id,
+            );
+            setReplyText("");
+          }}
+          type="button"
+        >
+          <CornerDownRight size={13} /> Balas
+        </button>
+        {replies.length > 0 && (
+          <button
+            aria-expanded={!collapsed}
+            className="comment-reply-toggle"
+            onClick={() =>
+              setCollapsedIds((current) => {
+                const next = new Set(current);
+                if (next.has(comment.id)) next.delete(comment.id);
+                else next.add(comment.id);
+                return next;
+              })
+            }
+            type="button"
+          >
+            {collapsed
+              ? `Lihat ${replies.length} balasan`
+              : "Sembunyikan balasan"}
+          </button>
+        )}
+        {replyingToId === comment.id && (
+          <form
+            className="comment-reply-form"
+            id={`reply-form-${comment.id}`}
+            onSubmit={(event) => void submitComment(event, comment.id)}
+          >
+            <input
+              aria-label={`Balasan untuk ${comment.author_name.trim() || "Teman"}`}
+              autoFocus
+              className="field"
+              maxLength={500}
+              onChange={(event) => setReplyText(event.target.value)}
+              placeholder={`Balas ${comment.author_name.trim() || "Teman"}...`}
+              required
+              value={replyText}
+            />
+            <button
+              className="comment-submit comment-submit-small"
+              disabled={submittingComment || !replyText.trim()}
+              type="submit"
+            >
+              Kirim
+            </button>
+          </form>
+        )}
+        {replies.length > 0 && !collapsed && (
+          <div className="comment-replies">
+            {replies.map((reply) => renderComment(reply, depth + 1))}
+          </div>
+        )}
+      </article>
+    );
   }
 
   function scrollToComments() {
@@ -1619,113 +1706,7 @@ function MemoryLightbox({
               ) : commentsError ? (
                 <p className="comment-status comment-error">{commentsError}</p>
               ) : comments.length ? (
-                rootComments.map((comment) => {
-                  const replies = repliesByParent.get(comment.id) ?? [];
-                  return (
-                    <article className="comment-item" key={comment.id}>
-                      <div className="comment-line">
-                        <strong className="comment-who">
-                          {comment.author_name.trim() || "Teman"}
-                        </strong>
-                        <time
-                          className="comment-timestamp"
-                          dateTime={comment.created_at}
-                        >
-                          {formatCommentTimestamp(comment.created_at)}
-                        </time>
-                        {adminMode && (
-                          <button
-                            aria-label="Hapus komentar"
-                            className="comment-delete"
-                            disabled={deletingCommentId === comment.id}
-                            onClick={() => void deleteComment(comment)}
-                            type="button"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                      </div>
-                      <p>{comment.content}</p>
-                      <button
-                        aria-controls={`reply-form-${comment.id}`}
-                        aria-expanded={replyingToId === comment.id}
-                        className="comment-reply-toggle"
-                        onClick={() => {
-                          setReplyingToId((current) =>
-                            current === comment.id ? null : comment.id,
-                          );
-                          setReplyText("");
-                        }}
-                        type="button"
-                      >
-                        <CornerDownRight size={13} /> Balas
-                      </button>
-                      {replies.length > 0 && (
-                        <div className="comment-replies">
-                          {replies.map((reply) => (
-                            <article
-                              className="comment-item comment-reply-item"
-                              key={reply.id}
-                            >
-                              <div className="comment-line">
-                                <strong className="comment-who">
-                                  {reply.author_name.trim() || "Teman"}
-                                </strong>
-                                <time
-                                  className="comment-timestamp"
-                                  dateTime={reply.created_at}
-                                >
-                                  {formatCommentTimestamp(reply.created_at)}
-                                </time>
-                                {adminMode && (
-                                  <button
-                                    aria-label="Hapus balasan"
-                                    className="comment-delete"
-                                    disabled={deletingCommentId === reply.id}
-                                    onClick={() => void deleteComment(reply)}
-                                    type="button"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
-                              </div>
-                              <p>{reply.content}</p>
-                            </article>
-                          ))}
-                        </div>
-                      )}
-                      {replyingToId === comment.id && (
-                        <form
-                          className="comment-reply-form"
-                          id={`reply-form-${comment.id}`}
-                          onSubmit={(event) =>
-                            void submitComment(event, comment.id)
-                          }
-                        >
-                          <input
-                            aria-label={`Balasan untuk ${comment.author_name.trim() || "Teman"}`}
-                            autoFocus
-                            className="field"
-                            maxLength={500}
-                            onChange={(event) =>
-                              setReplyText(event.target.value)
-                            }
-                            placeholder={`Balas ${comment.author_name.trim() || "Teman"}...`}
-                            required
-                            value={replyText}
-                          />
-                          <button
-                            className="comment-submit comment-submit-small"
-                            disabled={submittingComment || !replyText.trim()}
-                            type="submit"
-                          >
-                            Kirim
-                          </button>
-                        </form>
-                      )}
-                    </article>
-                  );
-                })
+                rootComments.map((comment) => renderComment(comment, 0))
               ) : (
                 <p className="comment-status">
                   Belum ada yang menulis di halaman ini. Jadilah yang pertama!
