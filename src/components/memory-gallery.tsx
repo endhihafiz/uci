@@ -32,7 +32,7 @@ import type { Memory, MemoryComment, MemoryMediaItem } from "@/types/memory";
 
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
 const MAX_FILES = 6;
 const IMAGE_TYPES = new Set([
   "image/jpeg",
@@ -2388,6 +2388,7 @@ export function MemoryGallery() {
   const [originalOpen, setOriginalOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
+  const [uploadKind, setUploadKind] = useState<"photo" | "video">("photo");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoCaption, setVideoCaption] = useState("");
   const [caption, setCaption] = useState("");
@@ -3097,7 +3098,7 @@ export function MemoryGallery() {
       return;
     }
     if (selectedFile.size > MAX_VIDEO_SIZE) {
-      toast.error("Ukuran video maksimal 50 MB.");
+      toast.error("Ukuran video maksimal 500 MB.");
       event.target.value = "";
       return;
     }
@@ -3141,16 +3142,25 @@ export function MemoryGallery() {
       }
 
       uploadPath = signedResult.path;
-      const uploadResponse = await fetch(signedResult.uploadUrl, {
-        method: "PUT",
-        headers: {
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "Content-Type": videoFile.type,
-        },
-        body: videoFile,
+      // PUT langsung ke R2 lewat XHR supaya progres unggahan video besar
+      // terlihat; file asli dikirim apa adanya tanpa kompresi.
+      const uploadStatus = await new Promise<number>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", signedResult.uploadUrl as string);
+        xhr.setRequestHeader("Cache-Control", "public, max-age=31536000, immutable");
+        xhr.setRequestHeader("Content-Type", videoFile.type);
+        xhr.upload.onprogress = (progressEvent) => {
+          if (progressEvent.lengthComputable) {
+            const percent = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+            setVideoUploadStatus(`Mengunggah video asli... ${percent}%`);
+          }
+        };
+        xhr.onload = () => resolve(xhr.status);
+        xhr.onerror = () => reject(new Error("Unggahan video terputus, coba lagi yaa."));
+        xhr.send(videoFile);
       });
-      if (!uploadResponse.ok) {
-        throw new Error(`Unggahan video ditolak penyimpanan (${uploadResponse.status}).`);
+      if (uploadStatus < 200 || uploadStatus >= 300) {
+        throw new Error(`Unggahan video ditolak penyimpanan (${uploadStatus}).`);
       }
 
       // Poster thumbnail dari frame video; gagal pun video tetap tersimpan,
@@ -3725,6 +3735,20 @@ export function MemoryGallery() {
                 <X size={20} />
               </button>
             </div>
+            <div className="upload-kind-switch" role="tablist" aria-label="Jenis kenangan">
+              <button aria-selected={uploadKind === "photo"} className={`upload-kind-option${uploadKind === "photo" ? " is-active" : ""}`} onClick={() => setUploadKind("photo")} role="tab" type="button">
+                <ImagePlus size={17} /> Foto
+              </button>
+              <button aria-selected={uploadKind === "video"} className={`upload-kind-option${uploadKind === "video" ? " is-active" : ""}`} onClick={() => setUploadKind("video")} role="tab" type="button">
+                <Video size={17} /> Video
+              </button>
+            </div>
+            <p className="upload-kind-hint">
+              {uploadKind === "photo"
+                ? "1–6 foto sekaligus, banyak foto jadi satu postingan geser."
+                : "1 video maks. 500 MB, kualitas asli tetap disimpan."}
+            </p>
+            {uploadKind === "photo" && (
             <form className="upload-form" onSubmit={uploadPhotos}>
               <label className="field-label">
                 Caption
@@ -3809,15 +3833,12 @@ export function MemoryGallery() {
                 {uploading ? "Menempel..." : "Tempel ke buku"}
               </button>
             </form>
-            {adminMode && (
+            )}
+            {uploadKind === "video" && (
               <form
                 className="upload-form video-upload-form"
                 onSubmit={uploadVideo}
               >
-                <div className="video-upload-head">
-                  <span className="eyebrow">Khusus admin</span>
-                  <h3>Tambah video</h3>
-                </div>
                 <label className="field-label">
                   Caption <span>(opsional)</span>
                   <input
@@ -3855,7 +3876,7 @@ export function MemoryGallery() {
                         {videoFile ? videoFile.name : "Pilih video Roblox"}
                       </strong>
                       <small>
-                        MP4, MOV, WebM · maks. 50 MB · hanya terlihat saat mode
+                        MP4, MOV, WebM · maks. 500 MB · hanya terlihat saat mode
                         admin aktif
                       </small>
                     </span>
