@@ -2294,26 +2294,45 @@ export function MemoryGallery() {
   const showcaseSuppressClickRef = useRef(false);
   const showcasePausedRef = useRef(false);
   useEffect(() => { showcasePausedRef.current = showcasePaused; }, [showcasePaused]);
-  // Marquee sampul: gulir otomatis ke kiri lewat scrollLeft supaya
-  // bisa digeser manual (sentuh di HP, tahan klik kiri + seret di
-  // laptop) dengan mekanisme yang sama. Berhenti saat digeser,
-  // jalan lagi 2,5 detik setelah dilepas.
+  // Marquee sampul tanpa mentok: daftar foto digandakan tiga kali
+  // dan posisi gulir selalu dijaga di salinan tengah. Begitu masuk
+  // salinan kiri/kanan, posisi dilompatkan selebar satu salinan ke
+  // titik yang isinya identik, jadi geser manual (sentuh di HP,
+  // tahan klik kiri + seret di laptop) maupun jalan otomatis tidak
+  // pernah ketemu ujung, dua arah.
+  const normalizeShowcaseScroll = () => {
+    const strip = showcaseStripRef.current;
+    if (!strip) return;
+    const copy = strip.scrollWidth / 3;
+    if (copy <= 0) return;
+    let delta = 0;
+    if (strip.scrollLeft < copy) delta = copy;
+    else if (strip.scrollLeft >= copy * 2) delta = -copy;
+    if (delta !== 0) {
+      strip.scrollLeft += delta;
+      if (showcaseDragRef.current) showcaseDragRef.current.startScroll += delta;
+    }
+  };
   useEffect(() => {
     const strip = showcaseStripRef.current;
     if (!strip) return;
+    // Mulai dari salinan tengah supaya bisa digeser dua arah.
+    if (strip.scrollLeft < strip.scrollWidth / 3) {
+      strip.scrollLeft = strip.scrollWidth / 3;
+    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0; let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(now - last, 50); last = now;
       if (!showcasePausedRef.current && !showcaseDragRef.current) {
-        const half = strip.scrollWidth / 2;
         strip.scrollLeft += dt * 0.045;
-        if (half > 0 && strip.scrollLeft >= half) strip.scrollLeft -= half;
       }
+      normalizeShowcaseScroll();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const featuredMemory = memories[0];
   // Kolam rotasi sampul: foto saja (tanpa video), maksimal 12 terbaru.
@@ -2342,6 +2361,13 @@ export function MemoryGallery() {
   const showcaseList = showcasePhotos.filter((photo) =>
     memories.some((memory) => memory.id === photo.id),
   );
+  // Begitu foto sampul tiba, mulai dari salinan tengah.
+  useEffect(() => {
+    const strip = showcaseStripRef.current;
+    if (strip && showcaseList.length > 0 && strip.scrollLeft < strip.scrollWidth / 3) {
+      strip.scrollLeft = strip.scrollWidth / 3;
+    }
+  }, [showcaseList.length]);
   const monthGroups = useMemo(() => {
     const groups: { label: string; items: Memory[] }[] = [];
     const byLabel = new Map<string, Memory[]>();
@@ -3592,6 +3618,7 @@ export function MemoryGallery() {
             className={`showcase-strip${showcasePaused ? " is-paused" : ""}`}
             aria-hidden={showcaseList.length === 0}
             ref={showcaseStripRef}
+            onScroll={normalizeShowcaseScroll}
             onPointerDown={(event) => {
               if (event.pointerType === "mouse" && event.button !== 0) return;
               if (showcaseResumeRef.current) window.clearTimeout(showcaseResumeRef.current);
@@ -3609,6 +3636,7 @@ export function MemoryGallery() {
               const dx = event.clientX - drag.startX;
               if (Math.abs(dx) > 6) drag.moved = true;
               strip.scrollLeft = drag.startScroll - dx;
+              normalizeShowcaseScroll();
             }}
             onPointerUp={(event) => {
               const drag = showcaseDragRef.current;
@@ -3631,7 +3659,7 @@ export function MemoryGallery() {
             }}
           >
             <div className="showcase-track">
-              {[...showcaseList, ...showcaseList].map((memory, index) => (
+              {[...showcaseList, ...showcaseList, ...showcaseList].map((memory, index) => (
                 <button
                   aria-hidden={index >= showcaseList.length}
                   aria-label={`Buka foto: ${memory.title}`}
@@ -3639,7 +3667,7 @@ export function MemoryGallery() {
                   key={`${memory.id}-${index}`}
                   tabIndex={index >= showcaseList.length ? -1 : undefined}
                   onClick={() => setSelected(memory)}
-                  style={{ rotate: `${index % 2 ? 2.4 : -2.4}deg` }}
+                  style={{ rotate: `${(index % Math.max(showcaseList.length, 1)) % 2 ? 2.4 : -2.4}deg` }}
                   type="button"
                 >
                   <span aria-hidden="true" className="tape" />
