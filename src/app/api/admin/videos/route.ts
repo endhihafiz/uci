@@ -11,7 +11,7 @@ import {
   r2PublicUrl,
 } from "@/lib/r2-server";
 
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
   "video/mp4": "mp4",
   "video/quicktime": "mov",
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     object.size > MAX_VIDEO_BYTES
   ) {
     return NextResponse.json(
-      { error: "File belum terunggah dengan lengkap, formatnya tidak didukung, atau ukurannya melebihi 50 MB." },
+      { error: "File belum terunggah dengan lengkap, formatnya tidak didukung, atau ukurannya melebihi 500 MB." },
       { status: 400 },
     );
   }
