@@ -2661,26 +2661,39 @@ button:disabled {
 
 @media (max-width: 620px) {
   .book-header {
-    gap: 8px;
-    padding: 8px 10px;
+    gap: 6px;
+    padding: 8px;
   }
 
   .book-wordmark {
-    gap: 6px;
-    font-size: 23px;
+    flex: 1 1 auto;
+    gap: 5px;
+    font-size: 21px;
   }
 
   .book-logo {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
 
   .book-actions {
-    gap: 6px;
+    gap: 5px;
+  }
+
+  /* Di HP tombol Chat ikon saja supaya tidak menimpa wordmark;
+     labelnya tetap terbaca pembaca layar lewat aria-label. */
+  .admin-chat-link {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .admin-chat-link > span {
+    display: none;
   }
 
   .add-memory-button {
-    padding: 0 13px;
+    padding: 0 11px;
   }
 
   .book-cover-inner {
@@ -2828,8 +2841,27 @@ button:disabled {
 }
 
 @media (max-width: 380px) {
+  .book-wordmark {
+    font-size: 18px;
+  }
+
+  .book-logo {
+    width: 25px;
+    height: 25px;
+  }
+
   .book-actions {
-    gap: 6px;
+    gap: 4px;
+  }
+
+  .add-memory-button {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .add-memory-button > span {
+    display: none;
   }
 
   .polaroid-grid {
@@ -3869,4 +3901,34 @@ body {
 .showcase-word {
   padding-inline: 0.14em;
   overflow: visible;
+}
+
+/* Header HP mode admin: Chat ikon saja, wordmark tidak tertimpa.
+   Ditaruh paling akhir supaya menang dari aturan wordmark lama. */
+@media (max-width: 620px) {
+  .admin-chat-link {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .admin-chat-link > span {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .book-wordmark {
+    font-size: 19px;
+  }
+  .book-logo {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 340px) {
+  .book-wordmark {
+    font-size: 17px;
+  }
+  .book-logo {
+    display: none;
+  }
 }
