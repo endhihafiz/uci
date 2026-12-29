@@ -3463,6 +3463,17 @@ export function MemoryGallery() {
         </nav>
         <div className="book-actions">
           {adminMode && (
+            <a
+              aria-label="Buka halaman chat"
+              className="admin-chat-link"
+              href="/chat"
+              title="Chat"
+            >
+              <MessageCircle aria-hidden="true" size={18} />
+              <span>Chat</span>
+            </a>
+          )}
+          {adminMode && (
             <button
               aria-expanded={showPhotoUpload}
               aria-haspopup="dialog"
