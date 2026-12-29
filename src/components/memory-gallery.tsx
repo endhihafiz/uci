@@ -3807,10 +3807,7 @@ export function MemoryGallery() {
           <div className="album-heading-inner">
             <h2 id="gallery-title">Galeri Kita</h2>
             <div aria-hidden="true" className="heading-underline underline-galeri" />
-            <p>
-              Urutan dari yang paling baru. Ketuk foto untuk melihatnya besar
-              dan membaca komentarnya.
-            </p>
+            <p>Kumpulan foto foto hapiss dan uciiii</p>
           </div>
         </div>
 
