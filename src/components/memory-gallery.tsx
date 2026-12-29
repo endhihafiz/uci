@@ -3349,24 +3349,20 @@ export function MemoryGallery() {
           </a>
         </nav>
         <div className="book-actions">
-          <button
-            aria-expanded={adminMode ? showPhotoUpload : undefined}
-            aria-haspopup={adminMode ? "dialog" : undefined}
-            className="add-memory-button"
-            onClick={() => {
-              if (!adminMode) {
-                toast("khusus hapis dan uciii😜");
-                return;
-              }
-              setShowPhotoUpload((open) => !open);
-            }}
-            type="button"
-          >
-            <Plus aria-hidden="true" size={18} />
-            <span>
-              Tambah <span className="add-memory-long">kenangan</span>
-            </span>
-          </button>
+          {adminMode && (
+            <button
+              aria-expanded={showPhotoUpload}
+              aria-haspopup="dialog"
+              className="add-memory-button"
+              onClick={() => setShowPhotoUpload((open) => !open)}
+              type="button"
+            >
+              <Plus aria-hidden="true" size={18} />
+              <span>
+                Tambah <span className="add-memory-long">kenangan</span>
+              </span>
+            </button>
+          )}
           {adminMode ? (
             <button
               aria-label="Keluar dari mode admin"
@@ -3593,7 +3589,7 @@ export function MemoryGallery() {
             <p className="upload-kind-hint">
               {uploadKind === "photo"
                 ? "Foto sebanyak apa pun, semuanya jadi satu postingan geser."
-                : "1 video maks. 500 MB, kualitas asli tetap disimpan."}
+                : "1 video maks. 500 MB."}
             </p>
             {uploadKind === "photo" && (
             <form className="upload-form" onSubmit={uploadPhotos}>
