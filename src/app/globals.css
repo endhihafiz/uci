@@ -3399,6 +3399,23 @@ button:disabled {
   background: var(--paper-deep);
 }
 .galeri-mini-media img { object-fit: cover; }
+.galeri-avatar { margin: 0; }
+.galeri-avatar-media {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: linear-gradient(160deg, #fde8ef, #f7d9e3);
+}
+.galeri-avatar-uci .galeri-avatar-media {
+  background: linear-gradient(160deg, #e6f0dd, #d3e4c4);
+}
+.galeri-avatar-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+}
+.galeri-avatar-caption { text-align: center; }
 .galeri-mini-caption {
   overflow: hidden;
   font-family: var(--font-hand-family);
