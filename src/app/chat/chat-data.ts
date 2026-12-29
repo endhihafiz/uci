@@ -86,11 +86,11 @@ export const chatGroups: { date: string; msgs: ChatMsg[] }[] = [
         "text": "padahal kemarin km aku masukkin ke map dandan"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "pokonya semua yg dipili yusi seruuuuuuuu"
       },
       {
-        "from": "uci",
+        "from": "hapis",
         "text": "gwehh juaraa😎"
       },
       {
