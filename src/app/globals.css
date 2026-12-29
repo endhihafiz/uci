@@ -301,6 +301,26 @@ button:disabled {
   gap: 9px;
 }
 
+.admin-chat-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  border: 1.5px solid rgba(243, 231, 211, 0.35);
+  border-radius: 999px;
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 0 16px;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.admin-chat-link:hover {
+  background: rgba(243, 231, 211, 0.14);
+  transform: translateY(-1px);
+}
+
 .add-memory-button {
   display: inline-flex;
   flex-shrink: 0;
