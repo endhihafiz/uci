@@ -256,8 +256,12 @@ button:disabled {
 
 .book-wordmark > span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Font tulisan tangan miring: beri ruang goresan huruf terakhir
+     ("d" pada World) supaya tidak terpotong; margin negatif menjaga
+     lebar tata letak topbar tetap sama. */
+  padding: 0.08em 0.22em 0.08em 0;
+  margin-right: -0.22em;
+  overflow: visible;
 }
 
 .book-logo {
