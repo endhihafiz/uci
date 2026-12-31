@@ -1709,7 +1709,18 @@ function MemoryLightbox({
             </h3>
             <div aria-live="polite" className="comment-list">
               {commentsLoading ? (
-                <p className="comment-status">Memuat komentar...</p>
+                <div aria-hidden="true" className="comment-skeleton-list" role="status" aria-label="Memuat komentar">
+                  {[0, 1, 2].map((i) => (
+                    <div className="comment-skeleton" key={i}>
+                      <span className="skeleton-shimmer comment-skeleton-avatar" />
+                      <span className="comment-skeleton-lines">
+                        <span className="skeleton-shimmer comment-skeleton-name" />
+                        <span className="skeleton-shimmer comment-skeleton-text" />
+                        <span className="skeleton-shimmer comment-skeleton-text comment-skeleton-text-short" />
+                      </span>
+                    </div>
+                  ))}
+                </div>
               ) : commentsError ? (
                 <p className="comment-status comment-error">{commentsError}</p>
               ) : comments.length ? (
@@ -2512,7 +2523,18 @@ export function MemoryGallery() {
 
   const loadMemories = useCallback(async () => {
     await Promise.resolve();
-    setLoading(true);
+    // Kunjungan berikutnya: tampilkan galeri terakhir dari cache lokal
+    // seketika, lalu data segar dari Supabase menggantikannya.
+    try {
+      const cached = localStorage.getItem("uci-gallery-cache");
+      if (cached) {
+        const list = JSON.parse(cached) as Memory[];
+        if (Array.isArray(list) && list.length) {
+          setMemories(list.map(withTitleOverride));
+          setLoading(false);
+        } else setLoading(true);
+      } else setLoading(true);
+    } catch { setLoading(true); }
     setError("");
 
     const supabase = getSupabaseBrowserClient();
@@ -2551,6 +2573,7 @@ export function MemoryGallery() {
       }
 
       setMemories(allMemories);
+      try { localStorage.setItem("uci-gallery-cache", JSON.stringify(allMemories)); } catch {}
     } catch (requestError) {
       setError(
         requestError instanceof Error
