@@ -19,7 +19,7 @@ type LiveMessage = {
   quoted?: { id: string; sender: Role; body: string; media_url: string | null; media_kind: "foto" | "video" | null } | null;
 };
 
-const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "✨"];
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "🎉"];
 const c = {
   bg: "#f4f4f6",
   panel: "#ffffff",
