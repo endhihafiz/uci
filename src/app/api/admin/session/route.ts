@@ -7,15 +7,18 @@ import {
   hasSameOrigin,
   identityForCode,
   identityFromRequest,
+  renewAdminSessionIfNeeded,
   setAdminCookie,
 } from "@/lib/admin-server";
 
 export async function GET(request: NextRequest) {
   const identity = identityFromRequest(request);
-  return NextResponse.json(
+  const response = NextResponse.json(
     { authorized: identity !== null, identity },
     { headers: { "Cache-Control": "no-store" } },
   );
+  renewAdminSessionIfNeeded(request, response);
+  return response;
 }
 
 // Pembatas tebakan kode admin per IP. In-memory: di serverless tiap

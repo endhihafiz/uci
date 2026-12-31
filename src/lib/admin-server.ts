@@ -5,7 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 
 export const ADMIN_COOKIE = "uci_admin_session";
-export const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 7;
+// 400 hari = batas maksimum umur cookie di Chrome. Dipadukan dengan
+// perpanjangan geser (sliding renewal) di bawah, sesi yang aktif dipakai
+// praktis tidak pernah kedaluwarsa.
+export const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 400;
+const SESSION_RENEW_AFTER_SECONDS = 60 * 60 * 24;
 
 export function getAdminConfiguration() {
   const code = process.env.ADMIN_ACCESS_CODE;
@@ -115,6 +119,26 @@ export function hasSameOrigin(request: NextRequest) {
   } catch {
     return false;
   }
+}
+
+// Perpanjangan geser: sesi valid yang umurnya sudah lewat sehari
+// diterbitkan ulang dengan masa berlaku 400 hari penuh, jadi selama
+// situsnya rutin dibuka tidak perlu login ulang. Keluar (logout) tetap
+// menghapus cookie seketika; mengganti kode juga tetap membatalkan sesi
+// lama karena tanda tangannya memakai kode itu.
+export function renewAdminSessionIfNeeded(
+  request: NextRequest,
+  response: NextResponse,
+) {
+  const identity = identityFromRequest(request);
+  if (!identity) return;
+  const expiration = Number(
+    request.cookies.get(ADMIN_COOKIE)?.value.split(".")[1],
+  );
+  const remaining = expiration - Math.floor(Date.now() / 1000);
+  if (remaining > ADMIN_SESSION_SECONDS - SESSION_RENEW_AFTER_SECONDS) return;
+  const session = createAdminSession(identity);
+  if (session) setAdminCookie(response, session, ADMIN_SESSION_SECONDS);
 }
 
 export function setAdminCookie(response: NextResponse, value: string, maxAge: number) {
