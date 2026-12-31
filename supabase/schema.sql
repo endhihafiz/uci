@@ -221,3 +221,26 @@ revoke insert, update, delete on storage.objects from anon, authenticated;
 -- image_url/display_url. Kosong untuk postingan lama dan video.
 alter table public.memories
   add column if not exists media_items jsonb;
+
+-- Chat beneran khusus Hapis & Uci. Jalankan blok ini sekali di
+-- Supabase SQL Editor. Tabel terkunci total dari anon/authenticated:
+-- hanya API server (service role) yang boleh membaca/menulis, setelah
+-- memeriksa kode Hapis/Uci. Pengunjung biasa tidak bisa mengintip.
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender text not null check (sender in ('hapis', 'uci')),
+  body text not null default '' check (char_length(body) <= 2000),
+  media_url text,
+  media_kind text check (media_kind in ('foto', 'video')),
+  constraint chat_messages_isi_check
+    check (char_length(btrim(body)) >= 1 or media_url is not null),
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+
+create index if not exists chat_messages_created_idx
+  on public.chat_messages (created_at desc);
+
+alter table public.chat_messages enable row level security;
+revoke all on public.chat_messages from anon, authenticated;
+-- Sengaja tanpa policy apa pun: RLS menolak semua akses anon.

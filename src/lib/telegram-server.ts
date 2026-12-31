@@ -124,3 +124,16 @@ export async function sendTelegramMessage(
   }
 }
 
+
+export function buildChatMessage(content: string, mediaKind?: string | null) {
+  const label =
+    mediaKind === "foto"
+      ? "🖼️ <b>uciiii kirim foto</b> di Our Little World"
+      : mediaKind === "video"
+        ? "🎬 <b>uciiii kirim video</b> di Our Little World"
+        : "💬 <b>Chat baru dari uciiii</b> di Our Little World";
+  const lines = [label];
+  if (content.trim()) lines.push(`“${escapeTelegramHtml(excerpt(content))}”`);
+  lines.push(`${SITE_URL}/chat`);
+  return lines.join("\n");
+}
