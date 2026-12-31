@@ -124,29 +124,3 @@ export async function sendTelegramMessage(
   }
 }
 
-// Untuk tombol admin "Tes Telegram": kalau TELEGRAM_CHAT_ID belum diisi,
-// cari chat yang pernah menyapa bot lewat getUpdates supaya Hapis bisa
-// menyalin id-nya ke Vercel tanpa membuka layanan pihak ketiga.
-export async function discoverTelegramChats(fetchImpl: FetchLike = fetch) {
-  const config = getTelegramConfig();
-  if (!config) return [];
-  const result = (await telegramApi(
-    config.token,
-    "getUpdates",
-    { limit: 20, allowed_updates: ["message"] },
-    fetchImpl,
-  )) as Array<{
-    message?: { chat?: { id?: number; first_name?: string; username?: string } };
-  }>;
-  const chats = new Map<string, string>();
-  for (const update of result ?? []) {
-    const chat = update.message?.chat;
-    if (chat?.id !== undefined) {
-      chats.set(
-        String(chat.id),
-        chat.username ? `@${chat.username}` : chat.first_name || "chat",
-      );
-    }
-  }
-  return [...chats].map(([id, name]) => ({ id, name }));
-}

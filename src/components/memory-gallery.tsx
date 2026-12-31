@@ -15,7 +15,6 @@ import {
   MessageCircle,
   Play,
   Plus,
-  Send,
   Star,
   Trash2,
   Upload,
@@ -2962,29 +2961,6 @@ export function MemoryGallery() {
     }
   }
 
-  async function testTelegram() {
-    try {
-      const response = await fetch("/api/admin/telegram/test", {
-        method: "POST",
-      });
-      const result: { message?: string; error?: string; sent?: boolean } =
-        await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "Tes Telegram gagal.");
-      }
-      if (result.sent) {
-        toast.success(result.message || "Pesan tes terkirim.");
-      } else {
-        toast.info(result.message || "Telegram belum dikonfigurasi.", {
-          duration: 12000,
-        });
-      }
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Tes Telegram gagal.",
-      );
-    }
-  }
 
   async function logoutAdmin() {
     setAdminBusy(true);
@@ -3506,18 +3482,6 @@ export function MemoryGallery() {
               <MessageCircle aria-hidden="true" size={18} />
               <span>Chat</span>
             </a>
-          )}
-          {adminMode && (
-            <button
-              aria-label="Tes notifikasi Telegram"
-              className="admin-chat-link"
-              onClick={() => void testTelegram()}
-              title="Tes Telegram"
-              type="button"
-            >
-              <Send aria-hidden="true" size={18} />
-              <span>Tes Telegram</span>
-            </button>
           )}
           {adminMode && (
             <button

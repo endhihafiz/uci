@@ -3916,8 +3916,7 @@ body {
   .admin-chat-link > span {
     display: none;
   }
-  /* Ada tombol Tes Telegram juga sekarang; Tambah ikut ikon saja di HP
-     supaya wordmark tetap dapat ruang yang sama seperti sebelumnya. */
+  /* Tambah ikon saja di HP supaya wordmark tetap dapat ruang. */
   .add-memory-button {
     width: 44px;
     justify-content: center;
