@@ -242,7 +242,7 @@ export async function DELETE(request: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "✨"];
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "🎉"];
 
 // Reaction emoji: satu per orang per pesan, tap yang sama menghapus,
 // tap beda mengganti. Identitas dari sesi. Tanpa notifikasi Telegram.
