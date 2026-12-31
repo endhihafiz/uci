@@ -19,6 +19,9 @@ type LiveMessage = {
   quoted?: { id: string; sender: Role; body: string; media_url: string | null; media_kind: "foto" | "video" | null } | null;
 };
 
+// Sementara: transcript Kenangan disembunyikan (switch-nya juga).
+// Balikkan ke true kalau Hapis minta ditampilkan lagi; data & kode utuh.
+const SHOW_KENANGAN = false;
 const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "🎉"];
 const c = {
   bg: "#f4f4f6",
@@ -108,7 +111,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 
 export default function ChatPage() {
   const [avatars, setAvatars] = useState<{ hapis?: string; uci?: string }>({});
-  const [tab, setTab] = useState<"kenangan" | "live">("kenangan");
+  const [tab, setTab] = useState<"kenangan" | "live">(SHOW_KENANGAN ? "kenangan" : "live");
   const [role, setRole] = useState<Role | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [messagesLoaded, setMessagesLoaded] = useState(false);
@@ -288,15 +291,6 @@ export default function ChatPage() {
     };
   }, [tab, role, loadMessages]);
 
-  async function logout() {
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => {});
-    clearChatCache();
-    roleRef.current = null;
-    setRole(null);
-    setMessagesLoaded(false);
-    setMessages([]);
-    lastCountRef.current = 0;
-  }
 
   function pickFile(file: File | undefined) {
     if (!file) return;
@@ -447,28 +441,8 @@ export default function ChatPage() {
   const otherName = other === "uci" ? "uciiii" : "hapis";
   const otherAvatar = other === "uci" ? avatars.uci : avatars.hapis;
   const ownAvatar = role === "uci" ? avatars.uci : avatars.hapis;
-  const headerAvatar = tab === "live" ? otherAvatar : avatars.uci;
+  const headerAvatar = SHOW_KENANGAN && tab === "kenangan" ? avatars.uci : otherAvatar;
 
-  const tabButton = (key: "kenangan" | "live", label: string) => (
-    <button
-      key={key}
-      onClick={() => setTab(key)}
-      aria-pressed={tab === key}
-      style={{
-        flex: 1,
-        padding: "10px 8px",
-        borderRadius: 999,
-        border: "none",
-        cursor: "pointer",
-        fontWeight: 800,
-        fontSize: 14,
-        background: tab === key ? c.blue : "transparent",
-        color: tab === key ? "#fff" : c.muted,
-      }}
-    >
-      {label}
-    </button>
-  );
 
   return (
     <div
@@ -549,7 +523,7 @@ export default function ChatPage() {
             <div>
               <strong>uciiii</strong>
               <div style={{ color: c.muted, fontSize: 13 }}>
-                Satu bulan pertama + 15 Agustus · 23 Mei–15 Agustus
+                Chat beneran Hapis &amp; Uci
               </div>
             </div>
           </div>
@@ -561,8 +535,7 @@ export default function ChatPage() {
               marginTop: 24,
             }}
           >
-            Awal chat Hapis &amp; Uci, disimpan apa adanya. Gaada kiri tanpa
-            kanan, gaada uciii tanpa haphap.
+            Gaada kiri tanpa kanan, gaada uciii tanpa haphap.
           </p>
           <a href="/" style={{ color: "#3b82f6", fontWeight: 700 }}>
             ← Kembali ke galeri
@@ -604,53 +577,14 @@ export default function ChatPage() {
                 style={{ borderRadius: "50%", objectFit: "cover" }}
               />
             )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 19 }}>
-                {tab === "live" ? otherName : "uciiii"}
+            <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center" }}>
+              <strong style={{ fontSize: 19, lineHeight: 1.2 }}>
+                {SHOW_KENANGAN && tab === "kenangan" ? "uciiii" : otherName}
               </strong>
-              <div style={{ color: c.muted, fontSize: 13 }}>
-                {tab === "live"
-                  ? role
-                    ? `Kamu masuk sebagai ${role === "uci" ? "uciiii" : "hapis"}`
-                    : "Khusus Hapis & Uci"
-                  : "Tepercaya • Chat tanpa filter"}
-              </div>
             </div>
-            {tab === "live" && role && (
-              <button
-                onClick={logout}
-                style={{
-                  border: `1px solid ${c.border}`,
-                  background: c.panel,
-                  borderRadius: 999,
-                  padding: "8px 14px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  color: c.text,
-                }}
-              >
-                Keluar
-              </button>
-            )}
           </header>
-          <div
-            role="tablist"
-            aria-label="Pilih chat"
-            style={{
-              display: "flex",
-              gap: 4,
-              margin: "12px 18px 0",
-              padding: 4,
-              borderRadius: 999,
-              background: c.side,
-              flexShrink: 0,
-            }}
-          >
-            {tabButton("kenangan", "Kenangan")}
-            {tabButton("live", "Chat beneran")}
-          </div>
 
-          {tab === "kenangan" ? (
+          {SHOW_KENANGAN && tab === "kenangan" ? (
             <>
               <div
                 style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: "22px 18px 30px" }}
@@ -779,10 +713,10 @@ export default function ChatPage() {
             <div aria-hidden="true" style={{ flex: 1, padding: "18px 18px 24px" }}>
               <div className="chat-skel-date" />
               {[{ own: false, w: "52%" }, { own: true, w: "44%" }, { own: false, w: "62%" }, { own: true, w: "34%" }].map((row, i) => (
-                <div key={i} style={{ display: "flex", justifyContent: row.own ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8, margin: "10px 0" }}>
-                  {!row.own && <span className="chat-skel chat-skel-avatar" />}
-                  <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: 44 }} />
-                  {row.own && <span className="chat-skel chat-skel-avatar" />}
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "30px minmax(0, 1fr) 30px", columnGap: 8, alignItems: "end", margin: "10px 0" }}>
+                  {row.own ? <span aria-hidden style={{ width: 30 }} /> : <span className="chat-skel chat-skel-avatar" />}
+                  <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: 44, justifySelf: row.own ? "end" : "start" }} />
+                  {row.own ? <span className="chat-skel chat-skel-avatar" /> : <span aria-hidden style={{ width: 30 }} />}
                 </div>
               ))}
             </div>
@@ -880,10 +814,10 @@ export default function ChatPage() {
                       { own: true, w: "48%", h: 44 },
                       { own: false, w: "40%", h: 44 },
                     ].map((row, i) => (
-                      <div key={i} style={{ display: "flex", justifyContent: row.own ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8, margin: "10px 0" }}>
-                        {!row.own && <span className="chat-skel chat-skel-avatar" />}
-                        <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: row.h }} />
-                        {row.own && <span className="chat-skel chat-skel-avatar" />}
+                      <div key={i} style={{ display: "grid", gridTemplateColumns: "30px minmax(0, 1fr) 30px", columnGap: 8, alignItems: "end", margin: "10px 0" }}>
+                        {row.own ? <span aria-hidden style={{ width: 30 }} /> : <span className="chat-skel chat-skel-avatar" />}
+                        <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: row.h, justifySelf: row.own ? "end" : "start" }} />
+                        {row.own ? <span className="chat-skel chat-skel-avatar" /> : <span aria-hidden style={{ width: 30 }} />}
                       </div>
                     ))}
                   </div>
@@ -932,24 +866,24 @@ export default function ChatPage() {
                           className="chat-bubble-row"
                           data-msg-id={m.id}
                           style={{
-                            display: "flex",
-                            justifyContent: own ? "flex-end" : "flex-start",
+                            display: "grid",
+                            gridTemplateColumns: "30px minmax(0, 1fr) 30px",
+                            columnGap: 8,
                             borderRadius: 18,
                             background: highlightId === m.id ? "rgba(47,107,255,.14)" : undefined,
                             transform: swipe?.id === m.id ? `translateX(${swipe.dx}px)` : undefined,
                             transition: swipe?.id === m.id ? "background .4s" : "background .4s, transform .25s ease",
                             touchAction: "pan-y",
                             position: "relative",
-                            alignItems: "flex-end",
-                            gap: 8,
+                            alignItems: "end",
                             margin: "6px 0",
                           }}
                         >
                           {swipe?.id === m.id && swipe.dx > 18 && (
                             <span aria-hidden style={{ position: "absolute", left: own ? "56%" : -6, alignSelf: "center", width: 34, height: 34, borderRadius: "50%", background: c.blue, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, opacity: Math.min(1, swipe.dx / 56), transform: `scale(${0.7 + Math.min(0.3, swipe.dx / 200)})` }}>↩</span>
                           )}
-                          {!own &&
-                            (otherAvatar ? (
+                          {!own ? (
+                            otherAvatar ? (
                               <img
                                 src={otherAvatar}
                                 alt=""
@@ -962,10 +896,14 @@ export default function ChatPage() {
                               />
                             ) : (
                               <span style={{ width: 30 }} />
-                            ))}
+                            )
+                          ) : (
+                            <span aria-hidden style={{ width: 30 }} />
+                          )}
                           <div
                             style={{
-                              maxWidth: "78%",
+                              justifySelf: own ? "end" : "start",
+                              maxWidth: "min(86%, 640px)",
                               display: "flex",
                               flexDirection: "column",
                               alignItems: own ? "flex-end" : "flex-start",
@@ -1159,8 +1097,8 @@ export default function ChatPage() {
                               {isLastOwn && m.read_at ? " · Dibaca ✓✓" : ""}
                             </span>
                           </div>
-                          {own &&
-                            (ownAvatar ? (
+                          {own ? (
+                            ownAvatar ? (
                               <img
                                 src={ownAvatar}
                                 alt=""
@@ -1173,7 +1111,10 @@ export default function ChatPage() {
                               />
                             ) : (
                               <span style={{ width: 30 }} />
-                            ))}
+                            )
+                          ) : (
+                            <span aria-hidden style={{ width: 30 }} />
+                          )}
                         </div>
                       </div>
                     );
