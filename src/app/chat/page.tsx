@@ -51,11 +51,31 @@ function dateLabel(iso: string) {
   });
 }
 
+// Cache pesan terakhir per identitas: kunjungan berikutnya langsung
+// menampilkan chatnya, polling 2 detik yang menyelaraskan edit/hapus.
+const chatCacheKey = (role: Role) => `uci-chat-cache-${role}`;
+function readChatCache(role: Role): LiveMessage[] {
+  try {
+    const raw = localStorage.getItem(chatCacheKey(role));
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.slice(-100) : [];
+  } catch { return []; }
+}
+function writeChatCache(role: Role, list: LiveMessage[]) {
+  try { localStorage.setItem(chatCacheKey(role), JSON.stringify(list.slice(-100))); } catch {}
+}
+function clearChatCache() {
+  try { localStorage.removeItem(chatCacheKey("hapis")); localStorage.removeItem(chatCacheKey("uci")); } catch {}
+}
+
 export default function ChatPage() {
   const [avatars, setAvatars] = useState<{ hapis?: string; uci?: string }>({});
   const [tab, setTab] = useState<"kenangan" | "live">("kenangan");
   const [role, setRole] = useState<Role | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
+  const roleRef = useRef<Role | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [setup, setSetup] = useState(false);
@@ -106,11 +126,19 @@ export default function ChatPage() {
       .then((r) => r.json())
       .then((d) => {
         if (d.identity) {
+          roleRef.current = d.identity;
+          const cached = readChatCache(d.identity);
+          if (cached.length) {
+            setMessages(cached);
+            lastCountRef.current = cached.length;
+            requestAnimationFrame(() => scrollToBottom(false));
+          }
           setRole(d.identity);
           setTab("live");
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSessionChecked(true));
   }, []);
 
   const scrollToBottom = useCallback((smooth = false) => {
@@ -128,13 +156,15 @@ export default function ChatPage() {
       const res = await fetch("/api/chat-live/messages", { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.setup) setSetup(true);
-        else if (res.status === 401) setRole(null);
+        if (data.setup) { setSetup(true); setMessagesLoaded(true); }
+        else if (res.status === 401) { clearChatCache(); roleRef.current = null; setRole(null); setMessages([]); setMessagesLoaded(false); }
         else setError(data.error || "Pesan gagal dimuat.");
         return;
       }
       setSetup(false);
       setError("");
+      setMessagesLoaded(true);
+      if (roleRef.current) writeChatCache(roleRef.current, data.messages ?? []);
       setMessages((prev) => {
         const next: LiveMessage[] = data.messages ?? [];
         if (next.length > lastCountRef.current && lastCountRef.current > 0) {
@@ -178,7 +208,10 @@ export default function ChatPage() {
 
   async function logout() {
     await fetch("/api/admin/session", { method: "DELETE" }).catch(() => {});
+    clearChatCache();
+    roleRef.current = null;
     setRole(null);
+    setMessagesLoaded(false);
     setMessages([]);
     lastCountRef.current = 0;
   }
@@ -660,6 +693,17 @@ export default function ChatPage() {
                 <span style={{ color: c.muted, fontSize: 20 }}>➤</span>
               </footer>
             </>
+          ) : !role && !sessionChecked ? (
+            <div aria-hidden="true" style={{ flex: 1, padding: "18px 18px 24px" }}>
+              <div className="chat-skel-date" />
+              {[{ own: false, w: "52%" }, { own: true, w: "44%" }, { own: false, w: "62%" }, { own: true, w: "34%" }].map((row, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: row.own ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8, margin: "10px 0" }}>
+                  {!row.own && <span className="chat-skel chat-skel-avatar" />}
+                  <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: 44 }} />
+                  {row.own && <span className="chat-skel chat-skel-avatar" />}
+                </div>
+              ))}
+            </div>
           ) : !role ? (
             <div
               style={{
@@ -742,6 +786,25 @@ export default function ChatPage() {
                     Chat benerannya belum diaktifkan di server. Sebentar lagi
                     yaa, tunggu Hapis menyalakannya.
                   </p>
+                ) : !messagesLoaded && messages.length === 0 ? (
+                  <div aria-hidden="true" role="status" aria-label="Memuat chat">
+                    <div className="chat-skel-date" />
+                    {[
+                      { own: false, w: "52%", h: 44 },
+                      { own: false, w: "36%", h: 44 },
+                      { own: true, w: "44%", h: 44 },
+                      { own: false, w: "62%", h: 66 },
+                      { own: true, w: "30%", h: 44 },
+                      { own: true, w: "48%", h: 44 },
+                      { own: false, w: "40%", h: 44 },
+                    ].map((row, i) => (
+                      <div key={i} style={{ display: "flex", justifyContent: row.own ? "flex-end" : "flex-start", alignItems: "flex-end", gap: 8, margin: "10px 0" }}>
+                        {!row.own && <span className="chat-skel chat-skel-avatar" />}
+                        <span className={`chat-skel ${row.own ? "chat-skel-own" : "chat-skel-other"}`} style={{ width: row.w, height: row.h }} />
+                        {row.own && <span className="chat-skel chat-skel-avatar" />}
+                      </div>
+                    ))}
+                  </div>
                 ) : messages.length === 0 ? (
                   <div
                     style={{
@@ -1309,7 +1372,7 @@ export default function ChatPage() {
           />
         </button>
       )}
-      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
+      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.chat-skel{display:block;border-radius:22px;background:linear-gradient(100deg,#e3e6ee 40%,#f2f4f9 50%,#e3e6ee 60%);background-size:200% 100%;animation:chat-skel-shimmer 1.4s ease-in-out infinite}.chat-skel-own{background:linear-gradient(100deg,#c9d9ff 40%,#e2ebff 50%,#c9d9ff 60%);background-size:200% 100%}.chat-skel-avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0}.chat-skel-date{width:76px;height:14px;border-radius:99px;margin:8px auto 18px;background:#e3e6ee;animation:chat-skel-shimmer 1.4s ease-in-out infinite}@keyframes chat-skel-shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}@media(prefers-reduced-motion:reduce){.chat-skel,.chat-skel-date{animation:none}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
     </div>
   );
 }
