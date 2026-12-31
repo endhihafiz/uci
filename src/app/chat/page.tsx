@@ -74,6 +74,18 @@ export default function ChatPage() {
   const [replying, setReplying] = useState<LiveMessage | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  // Fokus sinkron di dalam gestur pengguna supaya keyboard HP langsung
+  // terbuka; kursor ditaruh di akhir teks setelah draft terpasang.
+  const focusComposer = (text = "") => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      const end = text.length;
+      try { el.setSelectionRange(end, end); } catch {}
+      el.scrollTop = el.scrollHeight;
+    });
+  };
   const [swipe, setSwipe] = useState<{ id: string; dx: number } | null>(null);
   const swipeRef = useRef<{ id: string; x: number; y: number; engaged: boolean } | null>(null);
   const swipedRef = useRef(false);
@@ -820,7 +832,7 @@ export default function ChatPage() {
                                 className="reply-hover-btn"
                                 aria-label="Balas pesan ini"
                                 title="Balas"
-                                onClick={() => { setReplying(m); setEditing(null); setTimeout(() => composerRef.current?.focus(), 50); }}
+                                onClick={() => { setReplying(m); setEditing(null); focusComposer(draft); }}
                                 style={{ width: 34, height: 34, borderRadius: "50%", border: `1px solid ${c.border}`, background: c.panel, color: c.blue, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 3px 10px rgba(0,0,0,.12)", flexShrink: 0 }}
                               >↩</button>
                               {own && (
@@ -869,7 +881,7 @@ export default function ChatPage() {
                                           setReplying(m);
                                           setEditing(null);
                                           if (navigator.vibrate) navigator.vibrate(10);
-                                          setTimeout(() => composerRef.current?.focus(), 50);
+                                          focusComposer(draft);
                                           setTimeout(() => { swipedRef.current = false; }, 350);
                                         }
                                       }
@@ -1249,9 +1261,9 @@ export default function ChatPage() {
       {menu && (
         <div onClick={() => setMenu(null)} onContextMenu={(e) => e.preventDefault()} style={{ position: "fixed", inset: 0, zIndex: 70 }}>
           <div role="menu" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, width: 168, background: c.panel, border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: "0 12px 32px rgba(0,0,0,.18)", padding: 6 }}>
-            <button role="menuitem" onClick={() => { setReplying(menu.msg); setEditing(null); setMenu(null); setTimeout(() => composerRef.current?.focus(), 50); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>↩️ Balas</button>
+            <button role="menuitem" onClick={() => { setReplying(menu.msg); setEditing(null); setMenu(null); focusComposer(draft); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>↩️ Balas</button>
             {menu.msg.sender === role && (<>
-            <button role="menuitem" onClick={() => { setEditing(menu.msg); setDraft(menu.msg.body); setMenu(null); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>✏️ Edit</button>
+            <button role="menuitem" onClick={() => { const body = menu.msg.body; setEditing(menu.msg); setDraft(body); setMenu(null); focusComposer(body); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>✏️ Edit</button>
             <button role="menuitem" onClick={() => { setConfirmDelete(menu.msg); setMenu(null); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: "#dc2626", textAlign: "left" }}>🗑️ Hapus</button>
             </>)}
           </div>
