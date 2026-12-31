@@ -14,10 +14,12 @@ type LiveMessage = {
   created_at: string;
   read_at: string | null;
   edited_at?: string | null;
+  reactions?: Partial<Record<Role, string>> | null;
   reply_to_id?: string | null;
   quoted?: { id: string; sender: Role; body: string; media_url: string | null; media_kind: "foto" | "video" | null } | null;
 };
 
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "✨"];
 const c = {
   bg: "#f4f4f6",
   panel: "#ffffff",
@@ -146,6 +148,46 @@ export default function ChatPage() {
       el.scrollTop = el.scrollHeight;
     });
   };
+  // Composer membesar mengikuti isi sampai ~5 baris, lalu scroll
+  // internal dengan kursor tetap terlihat; menyusut lagi saat kosong.
+  const resizeComposer = useCallback(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const next = Math.min(el.scrollHeight, 140);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > 140 ? "auto" : "hidden";
+    if (document.activeElement === el && el.selectionStart === el.value.length) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, []);
+  useEffect(() => { resizeComposer(); }, [draft, resizeComposer]);
+  async function react(msg: LiveMessage, emoji: string) {
+    setMenu(null);
+    if (!role) return;
+    const prev = messages;
+    const nextReactions = { ...(msg.reactions ?? {}) };
+    if (nextReactions[role] === emoji) delete nextReactions[role];
+    else nextReactions[role] = emoji;
+    const optimistic = messages.map((m) => m.id === msg.id ? { ...m, reactions: nextReactions } : m);
+    setMessages(optimistic);
+    writeChatCache(role, optimistic);
+    if (navigator.vibrate) navigator.vibrate(10);
+    const res = await fetch("/api/chat-live/messages", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: msg.id, emoji }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setMessages(prev);
+      writeChatCache(role, prev);
+      const data = await res?.json().catch(() => ({}));
+      showToast(data?.error || "Reaction-nya gagal, coba lagi yaa");
+      return;
+    }
+    await loadMessages();
+  }
+  const lastTapRef = useRef<{ id: string; at: number }>({ id: "", at: 0 });
   const [swipe, setSwipe] = useState<{ id: string; dx: number } | null>(null);
   const swipeRef = useRef<{ id: string; x: number; y: number; engaged: boolean } | null>(null);
   const swipedRef = useRef(false);
@@ -218,7 +260,7 @@ export default function ChatPage() {
         }
         lastCountRef.current = next.length;
         const sig = (list: LiveMessage[]) =>
-          list.map((m) => `${m.id}:${m.body}:${m.edited_at ?? ""}:${m.read_at ?? ""}`).join("|");
+          list.map((m) => `${m.id}:${m.body}:${m.edited_at ?? ""}:${m.read_at ?? ""}:${JSON.stringify(m.reactions ?? {})}`).join("|");
         return sig(next) === sig(prev) ? prev : next;
       });
     } catch {
@@ -317,8 +359,8 @@ export default function ChatPage() {
   function openMenu(msg: LiveMessage, x: number, y: number) {
     setMenu({
       msg,
-      x: Math.max(8, Math.min(x, window.innerWidth - 192)),
-      y: Math.max(8, Math.min(y, window.innerHeight - 280)),
+      x: Math.max(8, Math.min(x, window.innerWidth - 270)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 340)),
     });
     if (navigator.vibrate) navigator.vibrate(15);
   }
@@ -988,6 +1030,15 @@ export default function ChatPage() {
                                           focusComposer(draft);
                                           setTimeout(() => { swipedRef.current = false; }, 350);
                                         }
+                                      } else if (e.pointerType === "touch" && !(e.target as HTMLElement).closest("button,video,a")) {
+                                        const now = Date.now();
+                                        if (lastTapRef.current.id === m.id && now - lastTapRef.current.at < 320) {
+                                          lastTapRef.current = { id: "", at: 0 };
+                                          cancelPress();
+                                          react(m, "❤️");
+                                        } else {
+                                          lastTapRef.current = { id: m.id, at: now };
+                                        }
                                       }
                                     },
                                     onPointerCancel: () => { cancelPress(); swipeRef.current = null; setSwipe(null); },
@@ -1091,11 +1142,16 @@ export default function ChatPage() {
                                 </span>
                               )}
                             </div>
+                            {m.reactions && Object.keys(m.reactions).length > 0 && (
+                              <span className="reaction-pill" aria-label={`Reaction: ${Object.values(m.reactions).join(" ")}`} style={{ position: "absolute", bottom: 14, ...(own ? { left: -8 } : { right: -8 }), background: c.panel, border: `1px solid ${c.border}`, borderRadius: 999, padding: "2px 7px", fontSize: 13, lineHeight: 1.25, boxShadow: "0 3px 10px rgba(0,0,0,.14)", zIndex: 3, display: "flex", gap: 2 }}>
+                                {Object.values(m.reactions).map((e, ri) => <span key={ri}>{e}</span>)}
+                              </span>
+                            )}
                             <span
                               style={{
                                 color: c.muted,
                                 fontSize: 11,
-                                marginTop: 3,
+                                marginTop: m.reactions && Object.keys(m.reactions).length > 0 ? 13 : 3,
                               }}
                             >
                               {timeLabel(m.created_at)}
@@ -1331,7 +1387,10 @@ export default function ChatPage() {
                     fontSize: 16,
                     fontFamily: "inherit",
                     resize: "none",
-                    maxHeight: 120,
+                    lineHeight: 1.45,
+                    boxSizing: "border-box",
+                    overflowY: "hidden",
+                    maxHeight: 140,
                   }}
                 />
                 <button
@@ -1364,7 +1423,12 @@ export default function ChatPage() {
       </div>
       {menu && (
         <div onClick={() => setMenu(null)} onContextMenu={(e) => e.preventDefault()} style={{ position: "fixed", inset: 0, zIndex: 70 }}>
-          <div role="menu" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, width: 184, background: c.panel, border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: "0 12px 32px rgba(0,0,0,.18)", padding: 6 }}>
+          <div role="menu" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, width: 262, background: c.panel, border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: "0 12px 32px rgba(0,0,0,.18)", padding: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 4px 8px", borderBottom: `1px solid ${c.border}`, marginBottom: 6 }}>
+              {REACTION_EMOJIS.map((e) => (
+                <button key={e} aria-label={`Reaction ${e}`} onClick={() => react(menu.msg, e)} style={{ border: "none", background: role && menu.msg.reactions?.[role] === e ? "rgba(47,107,255,.16)" : "none", borderRadius: "50%", width: 34, height: 34, fontSize: 19, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>{e}</button>
+              ))}
+            </div>
             <button role="menuitem" onClick={() => { setReplying(menu.msg); setEditing(null); setMenu(null); focusComposer(draft); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>↩️ Balas</button>
             {menu.msg.body && <button role="menuitem" onClick={() => copyText(menu.msg.body, "Teks tersalin")} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>📋 Salin teks</button>}
             {extractUrls(menu.msg.body).length > 0 && <button role="menuitem" onClick={() => copyText(extractUrls(menu.msg.body).join("\n"), "Link tersalin")} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>🔗 Salin link</button>}
@@ -1416,7 +1480,7 @@ export default function ChatPage() {
           />
         </button>
       )}
-      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.chat-skel{display:block;border-radius:22px;background:linear-gradient(100deg,#e3e6ee 40%,#f2f4f9 50%,#e3e6ee 60%);background-size:200% 100%;animation:chat-skel-shimmer 1.4s ease-in-out infinite}.chat-skel-own{background:linear-gradient(100deg,#c9d9ff 40%,#e2ebff 50%,#c9d9ff 60%);background-size:200% 100%}.chat-skel-avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0}.chat-skel-date{width:76px;height:14px;border-radius:99px;margin:8px auto 18px;background:#e3e6ee;animation:chat-skel-shimmer 1.4s ease-in-out infinite}@keyframes chat-skel-shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}@media(prefers-reduced-motion:reduce){.chat-skel,.chat-skel-date{animation:none}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble{user-select:text!important;-webkit-user-select:text!important}.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
+      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.chat-skel{display:block;border-radius:22px;background:linear-gradient(100deg,#e3e6ee 40%,#f2f4f9 50%,#e3e6ee 60%);background-size:200% 100%;animation:chat-skel-shimmer 1.4s ease-in-out infinite}.chat-skel-own{background:linear-gradient(100deg,#c9d9ff 40%,#e2ebff 50%,#c9d9ff 60%);background-size:200% 100%}.chat-skel-avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0}.chat-skel-date{width:76px;height:14px;border-radius:99px;margin:8px auto 18px;background:#e3e6ee;animation:chat-skel-shimmer 1.4s ease-in-out infinite}@keyframes chat-skel-shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}@media(prefers-reduced-motion:reduce){.chat-skel,.chat-skel-date{animation:none}.reaction-pill{animation:none!important}}.reaction-pill{animation:reaction-pop .28s cubic-bezier(.2,1.6,.4,1)}@keyframes reaction-pop{0%{transform:scale(.4)}100%{transform:scale(1)}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble{user-select:text!important;-webkit-user-select:text!important}.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
     </div>
   );
 }
