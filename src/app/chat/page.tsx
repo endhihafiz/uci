@@ -68,6 +68,42 @@ function clearChatCache() {
   try { localStorage.removeItem(chatCacheKey("hapis")); localStorage.removeItem(chatCacheKey("uci")); } catch {}
 }
 
+
+// Link di bubble: kenali http/https/www, pisahkan tanda baca ekor.
+const URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+function extractUrls(text: string): string[] {
+  return (text.match(URL_RE) || []).map((u) => u.replace(/[),.!?;:'"\]]+$/, ""));
+}
+function renderLinkified(text: string, own: boolean) {
+  const parts = text.split(URL_RE);
+  return parts.map((part, i) => {
+    if (!/^(https?:\/\/|www\.)/i.test(part)) return part;
+    const trail = part.match(/[),.!?;:'"\]]+$/)?.[0] || "";
+    const url = trail ? part.slice(0, -trail.length) : part;
+    const href = /^www\./i.test(url) ? `https://${url}` : url;
+    return (
+      <span key={i}>
+        <a href={href} target="_blank" rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ color: own ? "#fff" : c.blue, textDecoration: "underline", textUnderlineOffset: 3, textDecorationThickness: 1.5, fontWeight: 600, overflowWrap: "anywhere", wordBreak: "break-word" }}>
+          {url}
+        </a>{trail}
+      </span>
+    );
+  });
+}
+async function copyToClipboard(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta); return ok;
+  } catch { return false; }
+}
+
 export default function ChatPage() {
   const [avatars, setAvatars] = useState<{ hapis?: string; uci?: string }>({});
   const [tab, setTab] = useState<"kenangan" | "live">("kenangan");
@@ -93,6 +129,10 @@ export default function ChatPage() {
   const [confirmDelete, setConfirmDelete] = useState<LiveMessage | null>(null);
   const [replying, setReplying] = useState<LiveMessage | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string) => { setToast(msg); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 1800); };
+  const copyText = async (text: string, label: string) => { setMenu(null); showToast(await copyToClipboard(text) ? label : "Gagal menyalin, coba lagi yaa"); };
   const composerRef = useRef<HTMLTextAreaElement>(null);
   // Fokus sinkron di dalam gestur pengguna supaya keyboard HP langsung
   // terbuka; kursor ditaruh di akhir teks setelah draft terpasang.
@@ -277,8 +317,8 @@ export default function ChatPage() {
   function openMenu(msg: LiveMessage, x: number, y: number) {
     setMenu({
       msg,
-      x: Math.max(8, Math.min(x, window.innerWidth - 176)),
-      y: Math.max(8, Math.min(y, window.innerHeight - 190)),
+      x: Math.max(8, Math.min(x, window.innerWidth - 192)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 280)),
     });
     if (navigator.vibrate) navigator.vibrate(15);
   }
@@ -898,17 +938,18 @@ export default function ChatPage() {
                                 onClick={() => { setReplying(m); setEditing(null); focusComposer(draft); }}
                                 style={{ width: 34, height: 34, borderRadius: "50%", border: `1px solid ${c.border}`, background: c.panel, color: c.blue, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 3px 10px rgba(0,0,0,.12)", flexShrink: 0 }}
                               >↩</button>
-                              {own && (
+                              {(
                                 <button
                                   className="reply-hover-btn"
-                                  aria-label="Edit atau hapus pesan"
-                                  title="Edit / Hapus"
+                                  aria-label="Menu pesan"
+                                  title="Menu pesan"
                                   onClick={(e) => openMenu(m, e.clientX, e.clientY)}
                                   style={{ width: 34, height: 34, borderRadius: "50%", border: `1px solid ${c.border}`, background: c.panel, color: c.muted, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 3px 10px rgba(0,0,0,.12)", flexShrink: 0 }}
                                 >⌄</button>
                               )}
                             </span>
                             <div
+                              className="chat-bubble"
                               {...(true
                                 ? {
                                     tabIndex: 0,
@@ -1046,7 +1087,7 @@ export default function ChatPage() {
                                       : 0,
                                   }}
                                 >
-                                  {m.body}
+                                  {renderLinkified(m.body, own)}
                                 </span>
                               )}
                             </div>
@@ -1323,8 +1364,10 @@ export default function ChatPage() {
       </div>
       {menu && (
         <div onClick={() => setMenu(null)} onContextMenu={(e) => e.preventDefault()} style={{ position: "fixed", inset: 0, zIndex: 70 }}>
-          <div role="menu" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, width: 168, background: c.panel, border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: "0 12px 32px rgba(0,0,0,.18)", padding: 6 }}>
+          <div role="menu" onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: menu.x, top: menu.y, width: 184, background: c.panel, border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: "0 12px 32px rgba(0,0,0,.18)", padding: 6 }}>
             <button role="menuitem" onClick={() => { setReplying(menu.msg); setEditing(null); setMenu(null); focusComposer(draft); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>↩️ Balas</button>
+            {menu.msg.body && <button role="menuitem" onClick={() => copyText(menu.msg.body, "Teks tersalin")} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>📋 Salin teks</button>}
+            {extractUrls(menu.msg.body).length > 0 && <button role="menuitem" onClick={() => copyText(extractUrls(menu.msg.body).join("\n"), "Link tersalin")} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>🔗 Salin link</button>}
             {menu.msg.sender === role && (<>
             <button role="menuitem" onClick={() => { const body = menu.msg.body; setEditing(menu.msg); setDraft(body); setMenu(null); focusComposer(body); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: c.text, textAlign: "left" }}>✏️ Edit</button>
             <button role="menuitem" onClick={() => { setConfirmDelete(menu.msg); setMenu(null); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, border: "none", background: "none", padding: "11px 12px", borderRadius: 11, fontSize: 15, fontWeight: 700, cursor: "pointer", color: "#dc2626", textAlign: "left" }}>🗑️ Hapus</button>
@@ -1332,6 +1375,7 @@ export default function ChatPage() {
           </div>
         </div>
       )}
+      {toast && <div role="status" style={{ position: "fixed", left: "50%", bottom: 96, transform: "translateX(-50%)", zIndex: 80, background: "#17181d", color: "#fff", padding: "10px 18px", borderRadius: 999, fontSize: 14, fontWeight: 700, boxShadow: "0 10px 28px rgba(0,0,0,.25)", pointerEvents: "none" }}>{toast}</div>}
       {confirmDelete && (
         <div onClick={() => setConfirmDelete(null)} style={{ position: "fixed", inset: 0, zIndex: 71, background: "rgba(0,0,0,.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div role="alertdialog" aria-label="Hapus pesan" onClick={(e) => e.stopPropagation()} style={{ background: c.panel, borderRadius: 20, padding: 22, maxWidth: 340, width: "100%", textAlign: "center" }}>
@@ -1372,7 +1416,7 @@ export default function ChatPage() {
           />
         </button>
       )}
-      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.chat-skel{display:block;border-radius:22px;background:linear-gradient(100deg,#e3e6ee 40%,#f2f4f9 50%,#e3e6ee 60%);background-size:200% 100%;animation:chat-skel-shimmer 1.4s ease-in-out infinite}.chat-skel-own{background:linear-gradient(100deg,#c9d9ff 40%,#e2ebff 50%,#c9d9ff 60%);background-size:200% 100%}.chat-skel-avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0}.chat-skel-date{width:76px;height:14px;border-radius:99px;margin:8px auto 18px;background:#e3e6ee;animation:chat-skel-shimmer 1.4s ease-in-out infinite}@keyframes chat-skel-shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}@media(prefers-reduced-motion:reduce){.chat-skel,.chat-skel-date{animation:none}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
+      <style>{`@media(max-width:760px){.chat-side{display:none!important}}.chat-skel{display:block;border-radius:22px;background:linear-gradient(100deg,#e3e6ee 40%,#f2f4f9 50%,#e3e6ee 60%);background-size:200% 100%;animation:chat-skel-shimmer 1.4s ease-in-out infinite}.chat-skel-own{background:linear-gradient(100deg,#c9d9ff 40%,#e2ebff 50%,#c9d9ff 60%);background-size:200% 100%}.chat-skel-avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0}.chat-skel-date{width:76px;height:14px;border-radius:99px;margin:8px auto 18px;background:#e3e6ee;animation:chat-skel-shimmer 1.4s ease-in-out infinite}@keyframes chat-skel-shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}@media(prefers-reduced-motion:reduce){.chat-skel,.chat-skel-date{animation:none}}.reply-hover-btn{opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .15s,transform .15s}@media(hover:hover) and (pointer:fine){.chat-bubble{user-select:text!important;-webkit-user-select:text!important}.chat-bubble-row:hover .reply-hover-btn,.chat-bubble-row:focus-within .reply-hover-btn{opacity:1;pointer-events:auto;transform:scale(1)}}`}</style>
     </div>
   );
 }
