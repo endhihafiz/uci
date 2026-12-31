@@ -4,9 +4,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 
-// Chat beneran khusus Hapis & Uci. Dua kode rahasia terpisah dari
-// environment server: kode menentukan peran, jadi pengirim tidak bisa
-// dipalsukan dari browser. Sesi chat TIDAK memberi hak admin/upload.
+// Chat beneran khusus Hapis & Uci. Kode menentukan peran, jadi pengirim
+// tidak bisa dipalsukan dari browser. Hapis memakai kode barunya sendiri
+// (HAPIS_CHAT_CODE); Uci tetap memakai kode yang biasanya ia pakai
+// (ADMIN_ACCESS_CODE), kecuali UCI_CHAT_CODE diisi khusus untuknya.
+// Sesi chat TIDAK memberi hak admin/upload.
 
 export type ChatRole = "hapis" | "uci";
 
@@ -15,9 +17,8 @@ export const CHAT_SESSION_SECONDS = 60 * 60 * 24 * 30;
 
 export function getChatCodes(): Record<ChatRole, string> | null {
   const hapis = process.env.HAPIS_CHAT_CODE;
-  const uci = process.env.UCI_CHAT_CODE;
+  const uci = process.env.UCI_CHAT_CODE || process.env.ADMIN_ACCESS_CODE;
   if (!hapis || hapis.length < 8 || !uci || uci.length < 8) return null;
-  if (hapis === uci) return null;
   return { hapis, uci };
 }
 
@@ -26,7 +27,9 @@ export function roleForCode(submitted: string): ChatRole | null {
   if (!codes || submitted.length > 256) return null;
   const digest = createHash("sha256").update(submitted).digest();
   let matched: ChatRole | null = null;
-  (Object.keys(codes) as ChatRole[]).forEach((role) => {
+  // Uci dicek dulu, Hapis terakhir: kalau kode Hapis kebetulan sama dengan
+  // kode biasanya Uci, yang masuk dianggap Hapis.
+  (["uci", "hapis"] as ChatRole[]).forEach((role) => {
     const expected = createHash("sha256").update(codes[role]).digest();
     if (timingSafeEqual(digest, expected)) matched = role;
   });
