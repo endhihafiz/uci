@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   createAdminSupabaseClient,
   hasSameOrigin,
-  isValidAdminSession,
+  identityFromRequest,
 } from "@/lib/admin-server";
 import { buildPostMessage, sendTelegramMessage } from "@/lib/telegram-server";
 
@@ -16,7 +16,8 @@ export async function POST(request: NextRequest) {
   if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  if (!isValidAdminSession(request)) {
+  const identity = identityFromRequest(request);
+  if (!identity) {
     return NextResponse.json({ error: "Mode admin tidak aktif." }, { status: 401 });
   }
   let body: Record<string, unknown>;
@@ -27,7 +28,8 @@ export async function POST(request: NextRequest) {
   }
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
   const category = typeof body.category === "string" ? body.category.trim() : "";
-  const uploader = body.uploader === "Uci" ? "Uci" : "Hapis";
+  // Atribusi otomatis dari identitas login, bukan pilihan browser.
+  const uploader = identity === "uci" ? "Uci" : "Hapis";
   const imageUrl = typeof body.image_url === "string" ? body.image_url : "";
   const displayUrl = typeof body.display_url === "string" ? body.display_url : null;
   // Carousel: daftar foto satu postingan (tanpa batas jumlah, foto pertama = image_url).

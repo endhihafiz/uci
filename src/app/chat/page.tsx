@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 import { chatGroups as groups } from "./chat-data";
 
@@ -50,9 +51,7 @@ function dateLabel(iso: string) {
 export default function ChatPage() {
   const [avatars, setAvatars] = useState<{ hapis?: string; uci?: string }>({});
   const [tab, setTab] = useState<"kenangan" | "live">("kenangan");
-  const [configured, setConfigured] = useState<boolean | null>(null);
   const [role, setRole] = useState<Role | null>(null);
-  const [code, setCode] = useState("");
   const [messages, setMessages] = useState<LiveMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -76,16 +75,16 @@ export default function ChatPage() {
       .then((r) => r.json())
       .then((d) => setAvatars(d))
       .catch(() => {});
-    fetch("/api/chat-live/session")
+    // Identitas chat dari sesi admin yang sama, tanpa login terpisah.
+    fetch("/api/admin/session", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        setConfigured(Boolean(d.configured));
-        if (d.role) {
-          setRole(d.role);
+        if (d.identity) {
+          setRole(d.identity);
           setTab("live");
         }
       })
-      .catch(() => setConfigured(false));
+      .catch(() => {});
   }, []);
 
   const scrollToBottom = useCallback((smooth = false) => {
@@ -145,25 +144,8 @@ export default function ChatPage() {
     };
   }, [tab, role, loadMessages]);
 
-  async function login() {
-    setError("");
-    const res = await fetch("/api/chat-live/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data.error || "Kodenya salah.");
-      return;
-    }
-    setCode("");
-    setRole(data.role);
-    lastCountRef.current = 0;
-  }
-
   async function logout() {
-    await fetch("/api/chat-live/session", { method: "DELETE" }).catch(() => {});
+    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => {});
     setRole(null);
     setMessages([]);
     lastCountRef.current = 0;
@@ -601,69 +583,31 @@ export default function ChatPage() {
               <h2 style={{ margin: 0, fontSize: 22 }}>
                 Chat beneran Hapis &amp; Uci
               </h2>
-              {configured === false ? (
-                <p
-                  style={{
-                    color: c.muted,
-                    maxWidth: 360,
-                    lineHeight: 1.6,
-                    margin: 0,
-                  }}
-                >
-                  Chat benerannya belum diaktifkan. Nanti kalau sudah, masuk
-                  pakai kode rahasiamu yaa.
-                </p>
-              ) : (
-                <>
-                  <p
-                    style={{
-                      color: c.muted,
-                      maxWidth: 360,
-                      lineHeight: 1.6,
-                      margin: 0,
-                    }}
-                  >
-                    Masuk pakai kode rahasiamu. Kode Hapis buat Hapis, kode
-                    Uci buat Uci, jangan tertukar yaa.
-                  </p>
-                  <input
-                    type="password"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && login()}
-                    placeholder="Kode rahasia"
-                    aria-label="Kode rahasia"
-                    autoComplete="current-password"
-                    style={{
-                      width: "min(320px,100%)",
-                      padding: "13px 16px",
-                      borderRadius: 14,
-                      border: `1px solid ${c.border}`,
-                      fontSize: 16,
-                      textAlign: "center",
-                      color: c.text,
-                      background: c.input,
-                    }}
-                  />
-                  <button
-                    onClick={login}
-                    disabled={!code}
-                    style={{
-                      padding: "12px 28px",
-                      borderRadius: 999,
-                      border: "none",
-                      background: c.blue,
-                      color: "#fff",
-                      fontWeight: 800,
-                      fontSize: 15,
-                      cursor: code ? "pointer" : "default",
-                      opacity: code ? 1 : 0.5,
-                    }}
-                  >
-                    Masuk chat
-                  </button>
-                </>
-              )}
+              <p
+                style={{
+                  color: c.muted,
+                  maxWidth: 360,
+                  lineHeight: 1.6,
+                  margin: 0,
+                }}
+              >
+                Masuk dulu lewat mode admin di galeri pakai kodemu. Kode
+                biasanya masuk sebagai Uci, kode baru masuk sebagai Hapis.
+              </p>
+              <Link
+                href="/?admin=1"
+                style={{
+                  padding: "12px 28px",
+                  borderRadius: 999,
+                  background: c.blue,
+                  color: "#fff",
+                  fontWeight: 800,
+                  fontSize: 15,
+                  textDecoration: "none",
+                }}
+              >
+                Masuk mode admin
+              </Link>
               {error && (
                 <p
                   role="alert"

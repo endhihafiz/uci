@@ -42,8 +42,6 @@ const IMAGE_TYPES = new Set([
 ]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
-const UPLOADER_CHOICES = ["Hapis", "Uci"] as const;
-type UploaderChoice = (typeof UPLOADER_CHOICES)[number];
 // Label lucu untuk kenangan yang ditempel tanpa mode admin.
 // Cukup ubah satu konstanta ini bila labelnya mau diganti.
 const MYSTERY_UPLOADER_LABEL = "Penempel Misterius";
@@ -1824,35 +1822,6 @@ function MemoryLightbox({
   );
 }
 
-function UploaderChooser({
-  value,
-  onChange,
-}: {
-  value: UploaderChoice;
-  onChange: (value: UploaderChoice) => void;
-}) {
-  return (
-    <div className="form-field">
-      <span className="form-field-label" id="uploader-label">
-        Diunggah oleh
-      </span>
-      <div aria-labelledby="uploader-label" className="uploader-pills" role="group">
-        {UPLOADER_CHOICES.map((choice) => (
-          <button
-            aria-pressed={value === choice}
-            className={`uploader-pill${value === choice ? " is-active" : ""}`}
-            key={choice}
-            onClick={() => onChange(choice)}
-            type="button"
-          >
-            {choice}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function CategoryChooser({
   value,
   custom,
@@ -2276,7 +2245,7 @@ export function MemoryGallery() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoCaption, setVideoCaption] = useState("");
   const [caption, setCaption] = useState("");
-  const [uploaderChoice, setUploaderChoice] = useState<UploaderChoice>("Hapis");
+  const [adminIdentity, setAdminIdentity] = useState<"hapis" | "uci" | null>(null);
   const [categoryChoice, setCategoryChoice] =
     useState<string>(DEFAULT_CATEGORY);
   const [customCategory, setCustomCategory] = useState("");
@@ -2520,14 +2489,22 @@ export function MemoryGallery() {
         });
         if (!response.ok)
           throw new Error("Status admin tidak dapat diperiksa.");
-        const result: { authorized?: boolean } = await response.json();
-        if (active) setAdminMode(result.authorized === true);
+        const result: { authorized?: boolean; identity?: "hapis" | "uci" | null } =
+          await response.json();
+        if (active) {
+          setAdminMode(result.authorized === true);
+          setAdminIdentity(result.identity ?? null);
+        }
       } catch (error) {
         if (active) console.error("Could not check admin session:", error);
       }
     }
 
     void Promise.resolve().then(checkAdminSession);
+    if (new URLSearchParams(window.location.search).get("admin") === "1") {
+      setShowAdminDialog(true);
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
     return () => {
       active = false;
     };
@@ -2942,16 +2919,24 @@ export function MemoryGallery() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: adminCode }),
       });
-      const result: { error?: string; authorized?: boolean } =
-        await response.json();
+      const result: {
+        error?: string;
+        authorized?: boolean;
+        identity?: "hapis" | "uci" | null;
+      } = await response.json();
       if (!response.ok || !result.authorized) {
         throw new Error(result.error || "Kode admin tidak cocok.");
       }
 
       setAdminMode(true);
+      setAdminIdentity(result.identity ?? null);
       setAdminCode("");
       setShowAdminDialog(false);
-      toast.success("Mode admin aktif.");
+      toast.success(
+        result.identity === "uci"
+          ? "Mode admin aktif sebagai Uci."
+          : "Mode admin aktif sebagai Hapis.",
+      );
     } catch (error) {
       setAdminError(
         error instanceof Error ? error.message : "Mode admin gagal dibuka.",
@@ -2972,6 +2957,7 @@ export function MemoryGallery() {
       }
 
       setAdminMode(false);
+      setAdminIdentity(null);
       setShowAdminDialog(false);
       setVideoFile(null);
       setVideoCaption("");
@@ -3187,7 +3173,6 @@ export function MemoryGallery() {
           path: uploadPath,
           posterPath: posterPath || undefined,
           title,
-          uploader: uploaderChoice,
           category: chosenCategory,
         }),
       });
@@ -3359,8 +3344,7 @@ export function MemoryGallery() {
             media_items:
               uploadedItems.length > 1 ? uploadedItems : undefined,
             category: chosenCategory,
-            uploader: uploaderChoice,
-          }),
+            }),
         });
         const insertResult: { error?: string } = await insertResponse
           .json()
@@ -3793,11 +3777,12 @@ export function MemoryGallery() {
                 onCustomChange={setCustomCategory}
                 value={categoryChoice}
               />
-              {adminMode && (
-                <UploaderChooser
-                  onChange={setUploaderChoice}
-                  value={uploaderChoice}
-                />
+              {adminMode && adminIdentity && (
+                <p className="upload-privacy">
+                  <span className="privacy-dot" /> Diunggah oleh{" "}
+                  {adminIdentity === "uci" ? "Uci" : "Hapis"} (otomatis dari
+                  login kamu).
+                </p>
               )}
               <div className="form-field">
                 <span className="form-field-label">Foto</span>
@@ -3882,10 +3867,13 @@ export function MemoryGallery() {
                   onCustomChange={setCustomCategory}
                   value={categoryChoice}
                 />
-                <UploaderChooser
-                  onChange={setUploaderChoice}
-                  value={uploaderChoice}
-                />
+                {adminIdentity && (
+                  <p className="upload-privacy">
+                    <span className="privacy-dot" /> Diunggah oleh{" "}
+                    {adminIdentity === "uci" ? "Uci" : "Hapis"} (otomatis
+                    dari login kamu).
+                  </p>
+                )}
                 <div className="form-field">
                   <span className="form-field-label">Video</span>
                   <label className="upload-dropzone">

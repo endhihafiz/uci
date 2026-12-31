@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   createAdminSupabaseClient,
   hasSameOrigin,
+  identityFromRequest,
   isValidAdminSession,
 } from "@/lib/admin-server";
 import {
@@ -20,7 +21,6 @@ const VIDEO_TYPES: Record<string, string> = {
 };
 const VIDEO_PATH_PATTERN = /^memory-videos\/\d{4}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(mp4|mov|webm)$/i;
 
-const UPLOADER_NAMES = new Set(["Hapis", "Uci"]);
 
 const MAX_CATEGORY_LENGTH = 24;
 const DEFAULT_CATEGORY = "Main Bareng";
@@ -127,10 +127,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const uploader =
-    typeof body.uploader === "string" && UPLOADER_NAMES.has(body.uploader)
-      ? body.uploader
-      : null;
+  // Atribusi otomatis dari identitas login, bukan pilihan browser.
+  const identity = identityFromRequest(request);
+  const uploader = identity === "uci" ? "Uci" : identity === "hapis" ? "Hapis" : null;
 
   const category = sanitizeCategory(body.category);
   const imageUrl = r2PublicUrl(r2, body.path);

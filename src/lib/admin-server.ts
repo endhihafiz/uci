@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
 
@@ -29,35 +29,81 @@ export function createAdminSupabaseClient() {
   });
 }
 
-function signSession(expiration: string, code: string) {
-  return createHmac("sha256", code).update(`uci-admin:${expiration}`).digest();
+// Satu pintu masuk untuk berdua, sama-sama admin: kode biasanya
+// (ADMIN_ACCESS_CODE) masuk sebagai Uci, kode baru Hapis
+// (HAPIS_CHAT_CODE) masuk sebagai Hapis. Identitas dari sesi ini yang
+// menentukan atribusi unggahan galeri dan pengirim chat beneran.
+export type Identity = "hapis" | "uci";
+
+export function getIdentityCodes(): Record<Identity, string | null> {
+  const uci = process.env.ADMIN_ACCESS_CODE;
+  const hapis = process.env.HAPIS_CHAT_CODE;
+  return {
+    uci: uci && uci.length >= 8 ? uci : null,
+    hapis: hapis && hapis.length >= 8 ? hapis : null,
+  };
 }
 
-export function createAdminSession(code: string) {
+export function identityForCode(submitted: string): Identity | null {
+  if (submitted.length > 256) return null;
+  const codes = getIdentityCodes();
+  const digest = createHash("sha256").update(submitted).digest();
+  let matched: Identity | null = null;
+  // Uci dicek dulu, Hapis terakhir: kalau kedua kode kebetulan sama,
+  // yang masuk dianggap Hapis. Buat kode Hapis yang benar-benar beda.
+  (["uci", "hapis"] as Identity[]).forEach((identity) => {
+    const code = codes[identity];
+    if (!code) return;
+    const expected = createHash("sha256").update(code).digest();
+    if (timingSafeEqual(digest, expected)) matched = identity;
+  });
+  return matched;
+}
+
+function signSession(identity: Identity, expiration: string, code: string) {
+  return createHmac("sha256", code)
+    .update(`uci-admin:${identity}:${expiration}`)
+    .digest();
+}
+
+export function createAdminSession(identity: Identity) {
+  const code = getIdentityCodes()[identity];
+  if (!code) return null;
   const expiration = String(Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS);
-  const signature = signSession(expiration, code).toString("base64url");
-  return `${expiration}.${signature}`;
+  const signature = signSession(identity, expiration, code).toString("base64url");
+  return `${identity}.${expiration}.${signature}`;
 }
 
-export function isValidAdminSession(request: NextRequest) {
-  const config = getAdminConfiguration();
+// Sesi lama (tanpa identitas) sengaja tidak lagi diterima: keduanya
+// masuk sekali lagi lewat pintu yang sama supaya identitasnya jelas.
+export function identityFromRequest(request: NextRequest): Identity | null {
+  const codes = getIdentityCodes();
   const token = request.cookies.get(ADMIN_COOKIE)?.value;
-  if (!config || !token) return false;
+  if (!token) return null;
 
-  const [expiration, encodedSignature, ...extra] = token.split(".");
+  const [identity, expiration, encodedSignature, ...extra] = token.split(".");
   if (
     extra.length ||
+    (identity !== "hapis" && identity !== "uci") ||
     !expiration ||
     !/^\d+$/.test(expiration) ||
     Number(expiration) <= Math.floor(Date.now() / 1000) ||
     Number(expiration) > Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS + 60
   ) {
-    return false;
+    return null;
   }
-
+  const code = codes[identity];
+  if (!code) return null;
   const signature = Buffer.from(encodedSignature ?? "", "base64url");
-  const expected = signSession(expiration, config.code);
-  return signature.length === expected.length && timingSafeEqual(signature, expected);
+  const expected = signSession(identity, expiration, code);
+  return signature.length === expected.length &&
+    timingSafeEqual(signature, expected)
+    ? identity
+    : null;
+}
+
+export function isValidAdminSession(request: NextRequest) {
+  return identityFromRequest(request) !== null;
 }
 
 export function hasSameOrigin(request: NextRequest) {
@@ -75,7 +121,7 @@ export function setAdminCookie(response: NextResponse, value: string, maxAge: nu
   response.cookies.set(ADMIN_COOKIE, value, {
     httpOnly: true,
     maxAge,
-    path: "/api/admin",
+    path: "/api",
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
   });

@@ -1,17 +1,19 @@
-import { timingSafeEqual, createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  ADMIN_COOKIE,
   ADMIN_SESSION_SECONDS,
   createAdminSession,
   getAdminConfiguration,
   hasSameOrigin,
-  isValidAdminSession,
+  identityForCode,
+  identityFromRequest,
   setAdminCookie,
 } from "@/lib/admin-server";
 
 export async function GET(request: NextRequest) {
+  const identity = identityFromRequest(request);
   return NextResponse.json(
-    { authorized: isValidAdminSession(request) },
+    { authorized: identity !== null, identity },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -86,25 +88,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
   }
 
-  if (typeof submittedCode !== "string" || submittedCode.length > 256) {
-    recordFailure(ip);
-    return NextResponse.json({ error: "Kode admin salah." }, { status: 401 });
-  }
-
-  const matches = timingSafeEqual(
-    createHash("sha256").update(submittedCode).digest(),
-    createHash("sha256").update(config.code).digest(),
-  );
-
-  if (!matches) {
+  // Satu pintu: kode biasanya masuk sebagai Uci, kode baru sebagai
+  // Hapis, dua-duanya admin.
+  const identity =
+    typeof submittedCode === "string" ? identityForCode(submittedCode) : null;
+  const session = identity ? createAdminSession(identity) : null;
+  if (!identity || !session) {
     recordFailure(ip);
     return NextResponse.json({ error: "Kode admin salah." }, { status: 401 });
   }
 
   failedAttempts.delete(ip);
 
-  const response = NextResponse.json({ authorized: true });
-  setAdminCookie(response, createAdminSession(config.code), ADMIN_SESSION_SECONDS);
+  const response = NextResponse.json({ authorized: true, identity });
+  setAdminCookie(response, session, ADMIN_SESSION_SECONDS);
   return response;
 }
 
@@ -113,7 +110,18 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
 
-  const response = NextResponse.json({ authorized: false });
+  const response = NextResponse.json({ authorized: false, identity: null });
   setAdminCookie(response, "", 0);
+  // Bersihkan juga cookie sesi lama (path /api/admin dan cookie chat
+  // terpisah yang sudah tidak dipakai) supaya keluar benar-benar keluar.
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  response.headers.append(
+    "Set-Cookie",
+    `${ADMIN_COOKIE}=; Path=/api/admin; Max-Age=0; HttpOnly; SameSite=Strict${secure}`,
+  );
+  response.headers.append(
+    "Set-Cookie",
+    `uci_chat_session=; Path=/api/chat-live; Max-Age=0; HttpOnly; SameSite=Strict${secure}`,
+  );
   return response;
 }
