@@ -51,9 +51,17 @@ export async function GET(request: NextRequest) {
   }
   let { data, error } = (await supabase
     .from("chat_messages")
-    .select("id,sender,body,media_url,media_kind,created_at,read_at,edited_at,reply_to_id")
+    .select("id,sender,body,media_url,media_kind,created_at,read_at,edited_at,reply_to_id,reactions")
     .order("created_at", { ascending: false })
     .limit(MAX_MESSAGES)) as { data: Record<string, unknown>[] | null; error: { code?: string; message?: string } | null };
+  if (error && /reactions/.test(error.message ?? "")) {
+    // Kolom reactions belum ditambah: chat tetap jalan tanpa reaction.
+    ({ data, error } = await supabase
+      .from("chat_messages")
+      .select("id,sender,body,media_url,media_kind,created_at,read_at,edited_at,reply_to_id")
+      .order("created_at", { ascending: false })
+      .limit(MAX_MESSAGES));
+  }
   if (error && /edited_at|reply_to_id/.test(error.message ?? "")) {
     // Kolom edited_at belum ditambah: tetap jalan, label "diedit" menyusul.
     ({ data, error } = await supabase
@@ -232,4 +240,35 @@ export async function DELETE(request: NextRequest) {
     if (config && path?.startsWith("chat/")) await deleteR2Object(config, path).catch(() => null);
   }
   return NextResponse.json({ ok: true });
+}
+
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍", "✨"];
+
+// Reaction emoji: satu per orang per pesan, tap yang sama menghapus,
+// tap beda mengganti. Identitas dari sesi. Tanpa notifikasi Telegram.
+export async function PUT(request: NextRequest) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ error: "Permintaan tidak valid." }, { status: 403 });
+  const role = chatRoleFromRequest(request);
+  if (!role) return NextResponse.json({ error: "Masuk dulu pakai kodenya yaa." }, { status: 401 });
+  let payload: { id?: unknown; emoji?: unknown };
+  try { payload = await request.json(); } catch { return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 }); }
+  if (typeof payload.id !== "string" || !payload.id) return NextResponse.json({ error: "Pesan tidak valid." }, { status: 400 });
+  if (typeof payload.emoji !== "string" || !REACTION_EMOJIS.includes(payload.emoji)) {
+    return NextResponse.json({ error: "Emojinya tidak valid." }, { status: 400 });
+  }
+  const supabase = createChatSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Chat beneran belum diaktifkan.", setup: true }, { status: 503 });
+  const { data, error: readError } = await supabase.from("chat_messages")
+    .select("id,reactions").eq("id", payload.id).maybeSingle();
+  if (readError && /reactions/.test(readError.message ?? "")) {
+    return NextResponse.json({ error: "Reaction belum diaktifkan, jalankan SQL-nya dulu yaa.", setup: true }, { status: 503 });
+  }
+  if (!data) return NextResponse.json({ error: "Pesannya sudah tidak ada." }, { status: 404 });
+  const reactions: Record<string, string> = { ...((data.reactions as Record<string, string> | null) ?? {}) };
+  if (reactions[role] === payload.emoji) delete reactions[role];
+  else reactions[role] = payload.emoji;
+  const { error } = await supabase.from("chat_messages")
+    .update({ reactions }).eq("id", payload.id);
+  if (error) return NextResponse.json({ error: "Reaction-nya gagal, coba lagi yaa." }, { status: 500 });
+  return NextResponse.json({ ok: true, reactions });
 }
