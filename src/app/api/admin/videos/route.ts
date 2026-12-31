@@ -10,6 +10,7 @@ import {
   headR2Object,
   r2PublicUrl,
 } from "@/lib/r2-server";
+import { buildPostMessage, sendTelegramMessage } from "@/lib/telegram-server";
 
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
 const VIDEO_TYPES: Record<string, string> = {
@@ -193,6 +194,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Kabari Hapis lewat Telegram, kecuali unggahannya dari Hapis sendiri.
+  if (uploader !== "Hapis") {
+    await sendTelegramMessage(
+      buildPostMessage({
+        kind: "video",
+        title: body.title.trim(),
+        uploader,
+      }),
+    );
+  }
   return NextResponse.json({ memory });
 }
 

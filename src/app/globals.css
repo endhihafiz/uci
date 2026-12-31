@@ -307,6 +307,8 @@ button:disabled {
   min-height: 44px;
   align-items: center;
   gap: 7px;
+  background: transparent;
+  cursor: pointer;
   border: 1.5px solid rgba(243, 231, 211, 0.35);
   border-radius: 999px;
   color: var(--cream);
@@ -3913,6 +3915,27 @@ body {
   }
   .admin-chat-link > span {
     display: none;
+  }
+  /* Ada tombol Tes Telegram juga sekarang; Tambah ikut ikon saja di HP
+     supaya wordmark tetap dapat ruang yang sama seperti sebelumnya. */
+  .add-memory-button {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .add-memory-button > span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .admin-chat-link,
+  .add-memory-button,
+  .book-actions .book-icon-button {
+    width: 40px;
+    min-height: 40px;
+  }
+  .book-wordmark {
+    font-size: 18px;
   }
 }
 @media (max-width: 400px) {

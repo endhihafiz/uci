@@ -4,6 +4,7 @@ import {
   hasSameOrigin,
   isValidAdminSession,
 } from "@/lib/admin-server";
+import { buildPostMessage, sendTelegramMessage } from "@/lib/telegram-server";
 
 // Simpan baris foto baru. Sementara hanya admin yang bisa mengunggah,
 // jadi insert juga lewat sini (bukan langsung dari browser) agar
@@ -84,6 +85,18 @@ export async function POST(request: NextRequest) {
           : error.message,
       },
       { status: 500 },
+    );
+  }
+  // Kabari Hapis lewat Telegram, kecuali unggahannya dari Hapis sendiri.
+  // Gagal kirim tidak menggagalkan unggahan; belum dikonfigurasi = diam.
+  if (uploader !== "Hapis") {
+    await sendTelegramMessage(
+      buildPostMessage({
+        kind: mediaItems ? "carousel" : "foto",
+        title,
+        uploader,
+        photoCount: mediaItems?.length,
+      }),
     );
   }
   return NextResponse.json({ ok: true });

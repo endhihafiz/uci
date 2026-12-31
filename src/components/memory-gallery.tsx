@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Play,
   Plus,
+  Send,
   Star,
   Trash2,
   Upload,
@@ -1045,6 +1046,15 @@ function MemoryLightbox({
         );
       } else {
         const newComment = data as MemoryComment;
+        // Minta server mengabari Hapis lewat Telegram. Server memeriksa
+        // baris komentarnya sendiri, jadi cukup kirim id-nya. Gagal pun
+        // komentar tetap terkirim, jadi hasilnya tidak ditunggu.
+        void fetch("/api/admin/notify-comment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ commentId: newComment.id }),
+          keepalive: true,
+        }).catch(() => undefined);
         setComments((current) => [...current, newComment]);
         onCommentCountChange(memory.id, 1);
         if (parentCommentId) {
@@ -2952,6 +2962,30 @@ export function MemoryGallery() {
     }
   }
 
+  async function testTelegram() {
+    try {
+      const response = await fetch("/api/admin/telegram/test", {
+        method: "POST",
+      });
+      const result: { message?: string; error?: string; sent?: boolean } =
+        await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Tes Telegram gagal.");
+      }
+      if (result.sent) {
+        toast.success(result.message || "Pesan tes terkirim.");
+      } else {
+        toast.info(result.message || "Telegram belum dikonfigurasi.", {
+          duration: 12000,
+        });
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Tes Telegram gagal.",
+      );
+    }
+  }
+
   async function logoutAdmin() {
     setAdminBusy(true);
     try {
@@ -3475,8 +3509,21 @@ export function MemoryGallery() {
           )}
           {adminMode && (
             <button
+              aria-label="Tes notifikasi Telegram"
+              className="admin-chat-link"
+              onClick={() => void testTelegram()}
+              title="Tes Telegram"
+              type="button"
+            >
+              <Send aria-hidden="true" size={18} />
+              <span>Tes Telegram</span>
+            </button>
+          )}
+          {adminMode && (
+            <button
               aria-expanded={showPhotoUpload}
               aria-haspopup="dialog"
+              aria-label="Tambah kenangan"
               className="add-memory-button"
               onClick={() => setShowPhotoUpload((open) => !open)}
               type="button"

@@ -68,6 +68,12 @@ create table if not exists public.memory_comments (
 alter table public.memory_comments
   add column if not exists parent_comment_id uuid;
 
+-- Penanda komentar sudah dikabari ke Telegram Hapis, supaya satu
+-- komentar tidak dinotifikasi dua kali. Jalankan baris ini sekali di
+-- Supabase SQL Editor; sebelum dijalankan kode memakai dedupe sementara.
+alter table public.memory_comments
+  add column if not exists telegram_notified_at timestamptz;
+
 create unique index if not exists memory_comments_id_memory_id_idx
   on public.memory_comments (id, memory_id);
 
