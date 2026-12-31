@@ -87,17 +87,16 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-  // Kabari Hapis lewat Telegram, kecuali unggahannya dari Hapis sendiri.
+  // Kabari Hapis lewat Telegram untuk semua unggahan, termasuk dari
+  // Hapis sendiri (permintaan Hapis 2026-12-31).
   // Gagal kirim tidak menggagalkan unggahan; belum dikonfigurasi = diam.
-  if (uploader !== "Hapis") {
-    await sendTelegramMessage(
-      buildPostMessage({
-        kind: mediaItems ? "carousel" : "foto",
-        title,
-        uploader,
-        photoCount: mediaItems?.length,
-      }),
-    );
-  }
+  await sendTelegramMessage(
+    buildPostMessage({
+      kind: mediaItems ? "carousel" : "foto",
+      title,
+      uploader,
+      photoCount: mediaItems?.length,
+    }),
+  );
   return NextResponse.json({ ok: true });
 }

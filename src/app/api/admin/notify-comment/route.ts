@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   createAdminSupabaseClient,
   hasSameOrigin,
-  isValidAdminSession,
 } from "@/lib/admin-server";
 import {
   buildCommentMessage,
@@ -20,8 +19,9 @@ import {
 // - satu komentar hanya dinotifikasi sekali: klaim atomik lewat kolom
 //   telegram_notified_at (lihat supabase/schema.sql); sebelum SQL itu
 //   dijalankan, dedupe memakai ingatan server sementara,
-// - batas laju per alamat IP dan global,
-// - komentar Hapis sendiri saat mode admin aktif tidak dinotifikasi.
+// - batas laju per alamat IP dan global.
+// Semua komentar baru dinotifikasi, termasuk saat mode admin aktif
+// (permintaan Hapis 2026-12-31).
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,11 +51,6 @@ export async function POST(request: NextRequest) {
   if (!config?.chatId) {
     return NextResponse.json({ ok: true, notified: false, reason: "belum-dikonfigurasi" });
   }
-  // Komentar Hapis sendiri (mode admin aktif di browser yang sama).
-  if (isValidAdminSession(request)) {
-    return NextResponse.json({ ok: true, notified: false, reason: "komentar-sendiri" });
-  }
-
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (
