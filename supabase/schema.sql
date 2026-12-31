@@ -244,3 +244,7 @@ create index if not exists chat_messages_created_idx
 alter table public.chat_messages enable row level security;
 revoke all on public.chat_messages from anon, authenticated;
 -- Sengaja tanpa policy apa pun: RLS menolak semua akses anon.
+
+-- Label "diedit" pada chat beneran (jalankan sekali di SQL Editor):
+-- alter table public.chat_messages add column if not exists edited_at timestamptz;
+-- alter table public.chat_messages add column if not exists reply_to_id uuid references public.chat_messages(id) on delete set null;
