@@ -16,6 +16,21 @@ export type UgcInfo = {
 // Tampil sebagai cadangan sebelum tabel ugc_infos dibuat / bot tersambung.
 export const SEED_UGC: UgcInfo[] = [
   {
+    id: "seed-2027-01-01-spurs",
+    dateLine: "1 Januari · Sekarang",
+    timeWib: null,
+    stock: "2.000",
+    mission:
+      "Spurs Christmas Hat — selesaikan misi harian atau invite 50 teman, kumpulkan lalu pakai 5.000 Matchday Coins buat unlock itemnya",
+    itemLink: null,
+    mapLink:
+      "https://www.roblox.com/games/113342584066139/Spurs-Adventure-Arena-Tottenham-Hotspur",
+    imageUrl: "/ugc-spurs.jpg",
+    raw: "Sekarang!!! stock 2.000, misi selesaikan misi harian atau invite 50 teman, Spurs Christmas Hat 5.000 Matchday Coins",
+    source: "channel-nadiw",
+    receivedAt: "2027-01-01T06:18:00.000Z",
+  },
+  {
     id: "seed-2027-01-02",
     dateLine: "2 Januari",
     timeWib: "06:00",
