@@ -26,7 +26,13 @@ export async function GET() {
         imageUrl: r.image_url ?? null,
         raw: r.raw, source: r.source, receivedAt: r.received_at,
       }));
-      return NextResponse.json({ items: items.length ? items : SEED_UGC });
+      // Seed selalu digabung (info manual dari screenshot tidak hilang
+      // begitu bot mulai mengisi tabel), dedupe lawan isi DB.
+      const key = (it: UgcInfo) =>
+        `${it.mapLink ?? it.itemLink ?? ""}|${it.eventDate ?? it.dateLine ?? ""}|${(it.mission ?? it.raw).slice(0, 60).toLowerCase()}`;
+      const seen = new Set(items.map(key));
+      const merged = [...items, ...SEED_UGC.filter((s) => !seen.has(key(s)))];
+      return NextResponse.json({ items: merged });
     }
   }
   return NextResponse.json({ items: SEED_UGC });
