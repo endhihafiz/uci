@@ -3481,13 +3481,13 @@ export function MemoryGallery() {
         </nav>
         <div className="book-actions">
           <a
-            aria-label="Buka halaman Buruan UGC"
+            aria-label="Buka halaman UGC"
             className="admin-chat-link"
             href="/ugc"
-            title="Buruan UGC"
+            title="UGC"
           >
             <Gift aria-hidden="true" size={18} />
-            <span>Buruan UGC</span>
+            <span>UGC</span>
           </a>
           {adminMode && (
             <a
