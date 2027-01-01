@@ -37,37 +37,29 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | n
       overflow: "hidden", boxShadow: "0 6px 20px rgba(91,58,41,.08)",
       transform: `rotate(${index % 2 ? 0.6 : -0.6}deg)`, opacity: dimmed ? 0.55 : 1, filter: dimmed ? "grayscale(60%)" : undefined,
     }}>
-      {/* washi tape scrapbook, satu aksen hangat saja */}
-      <div aria-hidden style={{
-        position: "absolute", top: 10, left: "50%", transform: "translateX(-50%) rotate(-2deg)", zIndex: 2,
-        width: 92, height: 20, borderRadius: 3, background: "rgba(232,180,120,.75)",
-        boxShadow: "0 1px 3px rgba(91,58,41,.18)",
-      }} />
-      <span aria-hidden style={{ position: "absolute", top: 34, right: 10, zIndex: 2, fontSize: 20, transform: "rotate(14deg)", filter: "drop-shadow(0 2px 3px rgba(91,58,41,.3))" }}>⭐</span>
-      <span aria-hidden style={{ position: "absolute", bottom: 10, left: 10, zIndex: 2, fontSize: 17, transform: "rotate(-12deg)", opacity: .9 }}>🌸</span>
       {it.imageUrl && (
-        <div style={{ position: "relative" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={it.imageUrl} alt="Item UGC gratis" style={{ width: "100%", display: "block", height: "auto", background: "#f7efe4" }} />
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={it.imageUrl} alt="Item UGC gratis" style={{ width: "100%", display: "block", height: "auto", background: "#f7efe4" }} />
+      )}
+      <div style={{ padding: "16px 18px 18px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
           <span style={{
-            position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 5,
+            display: "inline-flex", alignItems: "center", gap: 5,
             background: chipBg, color: "#fff", borderRadius: 999, padding: "5px 11px",
-            fontSize: 12.5, fontWeight: 900, boxShadow: "0 3px 10px rgba(0,0,0,.25)",
+            fontSize: 12.5, fontWeight: 900,
           }}>
             <Sparkles size={13} strokeWidth={2.6} /> {status.text}
           </span>
           {it.stock && (
             <span style={{
-              position: "absolute", right: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 5,
-              background: "rgba(255,253,247,.94)", color: "#3d7a34", borderRadius: 999, padding: "5px 11px",
-              fontSize: 12.5, fontWeight: 900, boxShadow: "0 3px 10px rgba(0,0,0,.18)",
+              display: "inline-flex", alignItems: "center", gap: 5,
+              background: "#e7f2e1", color: "#3d7a34", borderRadius: 999, padding: "5px 11px",
+              fontSize: 12.5, fontWeight: 900,
             }}>
               <Package size={13} strokeWidth={2.6} /> Stok {it.stock}
             </span>
           )}
         </div>
-      )}
-      <div style={{ padding: "16px 18px 18px" }}>
         {title && <h3 style={{ margin: 0, fontSize: 19, lineHeight: 1.25, color: "#5b3a29" }}>{title}</h3>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: title ? 8 : 0, color: "#8a6a55", fontSize: 13.5, fontWeight: 700 }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -76,11 +68,6 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | n
           {it.timeWib && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
               <Clock3 size={15} /> Jam {it.timeWib} WIB
-            </span>
-          )}
-          {!it.imageUrl && it.stock && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#3d7a34" }}>
-              <Package size={15} /> Stok {it.stock} per UGC
             </span>
           )}
         </div>
