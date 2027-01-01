@@ -145,7 +145,7 @@ export default function UgcPage() {
     `}</style>
     <main style={{ position: "relative", maxWidth: 560, margin: "0 auto", padding: "20px 16px 56px", fontFamily: "var(--font-sans), sans-serif" }}>
       <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#b4552d", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>
-        <ArrowLeft size={16} /> Galeri Kita
+        <ArrowLeft size={16} /> Galeri
       </Link>
       <h1 style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 28, margin: "12px 0 2px", color: "#5b3a29" }}>
         <Gift size={26} color="#b4552d" /> UGC Gratis
