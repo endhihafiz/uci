@@ -3,7 +3,7 @@ import { createChatSupabaseClient } from "@/lib/chat-server";
 import { getR2Config, createR2PresignedPutUrl, r2PublicUrl } from "@/lib/r2-server";
 import { SEED_UGC, type UgcInfo } from "@/lib/ugc";
 
-// Info buruan UGC gratis Hapis & Uci.
+// Info UGC gratis Hapis & Uci.
 // GET: daftar info (publik, sama seperti galeri).
 // POST: hanya bot WA, wajib header Authorization: Bearer <UGC_BOT_SECRET>.
 // Bot boleh menyertakan gambar channel sebagai imageBase64 (+imageType);
@@ -21,7 +21,7 @@ export async function GET() {
       .limit(50);
     if (!error && data) {
       const items: UgcInfo[] = data.map((r) => ({
-        id: r.id, dateLine: r.date_line, timeWib: r.time_wib, stock: r.stock,
+        id: r.id, dateLine: r.date_line, eventDate: r.event_date ?? null, timeWib: r.time_wib, stock: r.stock,
         mission: r.mission, itemLink: r.item_link, mapLink: r.map_link,
         imageUrl: r.image_url ?? null,
         raw: r.raw, source: r.source, receivedAt: r.received_at,
@@ -66,7 +66,8 @@ export async function POST(request: NextRequest) {
   if (!supabase) return NextResponse.json({ error: "Database belum siap." }, { status: 503 });
   const imageUrl = await uploadImage(body.imageBase64, body.imageType).catch(() => null);
   const row: Record<string, unknown> = {
-    date_line: body.dateLine ?? null, time_wib: body.timeWib ?? null,
+    date_line: body.dateLine ?? null,
+    event_date: typeof body.eventDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.eventDate) ? body.eventDate : null, time_wib: body.timeWib ?? null,
     stock: body.stock ?? null, mission: body.mission ?? null,
     item_link: body.itemLink ?? null, map_link: body.mapLink ?? null,
     raw: body.raw, source: body.source ?? "bot",
@@ -74,9 +75,10 @@ export async function POST(request: NextRequest) {
   };
   if (imageUrl) row.image_url = imageUrl;
   let { error } = await supabase.from("ugc_infos").insert(row);
-  if (error && imageUrl) {
-    // Kolom image_url mungkin belum ditambah; simpan tanpa gambar dulu.
+  if (error && (imageUrl || row.event_date)) {
+    // Kolom image_url/event_date mungkin belum ditambah; simpan tanpa itu dulu.
     delete row.image_url;
+    delete row.event_date;
     ({ error } = await supabase.from("ugc_infos").insert(row));
   }
   if (error) {
