@@ -7,6 +7,7 @@ import {
   Camera,
   CornerDownRight,
   Download,
+  Gift,
   Heart,
   Layers,
   ImagePlus,
@@ -3479,6 +3480,15 @@ export function MemoryGallery() {
           </a>
         </nav>
         <div className="book-actions">
+          <a
+            aria-label="Buka halaman Buruan UGC"
+            className="admin-chat-link"
+            href="/ugc"
+            title="Buruan UGC"
+          >
+            <Gift aria-hidden="true" size={18} />
+            <span>Buruan UGC</span>
+          </a>
           {adminMode && (
             <a
               aria-label="Buka halaman chat"
