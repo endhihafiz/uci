@@ -70,6 +70,8 @@ export default function UgcPage() {
   const groups = groupUgc(items);
 
   return (
+    <>
+    <style>{`.site-footer{display:none}`}</style>
     <main style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 56px", fontFamily: "var(--font-sans), sans-serif" }}>
       <Link href="/" style={{ color: "#b4552d", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>← Galeri Kita</Link>
       <h1 style={{ fontSize: 26, margin: "10px 0 4px", color: "#5b3a29" }}>UGC Gratis</h1>
@@ -79,5 +81,6 @@ export default function UgcPage() {
       <Section title="Histori" items={groups.history} dimmed />
       {items.length === 0 && <p style={{ color: "#8a6a55" }}>Belum ada info UGC, nanti muncul di sini yaa.</p>}
     </main>
+    </>
   );
 }
