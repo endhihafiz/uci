@@ -7,3 +7,4 @@ create table if not exists public.ugc_infos (
   received_at timestamptz not null default now()
 );
 alter table public.ugc_infos enable row level security;
+alter table public.ugc_infos add column if not exists image_url text;
