@@ -136,9 +136,6 @@ export default function UgcPage() {
     <style>{`
       .site-footer{display:none}
       body{background-image:radial-gradient(rgba(180,85,45,.10) 1.6px,transparent 1.7px);background-size:26px 26px}
-      .ugc-doodle{position:absolute;pointer-events:none;opacity:.85;animation:ugc-float 5s ease-in-out infinite alternate}
-      @keyframes ugc-float{from{transform:translateY(0) rotate(-6deg)}to{transform:translateY(-9px) rotate(7deg)}}
-      @media(prefers-reduced-motion:reduce){.ugc-doodle{animation:none}}
       .ugc-card{transition:transform .25s ease,box-shadow .25s ease}
       @media(hover:hover){.ugc-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(91,58,41,.13)}}
       .ugc-btn{transition:transform .15s ease,filter .15s ease}
@@ -147,9 +144,6 @@ export default function UgcPage() {
       @media(prefers-reduced-motion:reduce){.ugc-card,.ugc-btn{transition:none}}
     `}</style>
     <main style={{ position: "relative", maxWidth: 560, margin: "0 auto", padding: "20px 16px 56px", fontFamily: "var(--font-sans), sans-serif" }}>
-      <span aria-hidden className="ugc-doodle" style={{ top: 54, right: 6, fontSize: 30 }}>🎁</span>
-      <span aria-hidden className="ugc-doodle" style={{ top: 118, right: 44, fontSize: 19, animationDelay: "1.2s" }}>✨</span>
-      <span aria-hidden className="ugc-doodle" style={{ top: 96, left: 2, fontSize: 17, animationDelay: ".6s" }}>💛</span>
       <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#b4552d", fontWeight: 800, textDecoration: "none", fontSize: 14 }}>
         <ArrowLeft size={16} /> Galeri Kita
       </Link>
