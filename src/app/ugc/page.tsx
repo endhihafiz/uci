@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { UgcInfo } from "@/lib/ugc";
-import { SEED_UGC, groupUgc } from "@/lib/ugc";
+import { SEED_UGC, groupUgc, todayJakarta } from "@/lib/ugc";
 
 // Halaman UGC gratis: simpel saja, satu kartu per info.
 // Urutan: hari ini paling atas, lalu tanggal terdekat,
@@ -67,7 +67,9 @@ export default function UgcPage() {
       .catch(() => {});
   }, []);
 
-  const groups = groupUgc(items);
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => { setToday(todayJakarta()); }, []);
+  const groups = groupUgc(items, today ?? "9999-12-31");
 
   return (
     <>
