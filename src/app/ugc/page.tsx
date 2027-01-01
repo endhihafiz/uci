@@ -30,7 +30,7 @@ export default function UgcPage() {
           }}>
             {it.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={it.imageUrl} alt="Item UGC gratis" style={{ width: "100%", display: "block", aspectRatio: "1600/330", objectFit: "cover", background: "#f7efe4" }} />
+              <img src={it.imageUrl} alt="Item UGC gratis" style={{ width: "100%", display: "block", height: "auto", background: "#f7efe4" }} />
             )}
             <div style={{ padding: "14px 18px 18px" }}>
               <strong style={{ fontSize: 18, color: "#5b3a29" }}>
