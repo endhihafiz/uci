@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Clock3, Gift, MapPin, Package, Sparkles, Target } from "lucide-react";
-import type { UgcInfo } from "@/lib/ugc";
-import { SEED_UGC, groupUgc, todayJakarta, ugcEventDate } from "@/lib/ugc";
+import type { UgcInfo, UgcRich } from "@/lib/ugc";
+import { SEED_UGC, enrichUgc, groupUgc, todayJakarta, ugcEventDate } from "@/lib/ugc";
 
 // Halaman UGC gratis: clean, satu kartu per info, aksen scrapbook tipis.
 // Urutan: hari ini paling atas, lalu tanggal terdekat,
@@ -26,10 +26,13 @@ function itemTitle(it: UgcInfo): string | null {
   return m && m.length >= 4 && m.length <= 48 && !/^(afk|selesaikan|kumpulkan)/i.test(m) ? m : null;
 }
 
-function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | null; dimmed?: boolean; index?: number }) {
+function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo & UgcRich; today: string | null; dimmed?: boolean; index?: number }) {
   const status = statusLabel(it, today);
-  const title = itemTitle(it);
-  const mission = title ? it.mission!.slice(title.length).replace(/^ — /, "") : it.mission;
+  const fallbackTitle = itemTitle(it);
+  const title = it.title ?? fallbackTitle;
+  const missions = it.missions.length && !(it.missions.length === 1 && fallbackTitle && !it.title)
+    ? it.missions
+    : it.mission ? [{ text: fallbackTitle ? it.mission.slice(fallbackTitle.length).replace(/^ — /, "") : it.mission, url: null }] : [];
   const chipBg = status.tone === "now" ? "#3d7a34" : status.tone === "soon" ? "#b4552d" : "#a68a76";
   return (
     <article className="ugc-card" style={{
@@ -50,13 +53,13 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | n
           }}>
             <Sparkles size={13} strokeWidth={2.6} /> {status.text}
           </span>
-          {it.stock && (
+          {it.stocks.length > 0 && (
             <span style={{
               display: "inline-flex", alignItems: "center", gap: 5,
               background: "#e7f2e1", color: "#3d7a34", borderRadius: 999, padding: "5px 11px",
               fontSize: 12.5, fontWeight: 900,
             }}>
-              <Package size={13} strokeWidth={2.6} /> Stok {it.stock}
+              <Package size={13} strokeWidth={2.6} /> Stok {it.stocks.join(" / ")}
             </span>
           )}
         </div>
@@ -67,18 +70,36 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | n
           </span>
           {it.timeWib && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <Clock3 size={15} /> Jam {it.timeWib} WIB
+              <Clock3 size={15} /> Jam {it.timeWib} WIB{it.timeWita ? ` · ${it.timeWita} WITA` : ""}{it.timeWit ? ` · ${it.timeWit} WIT` : ""}
             </span>
           )}
         </div>
-        {mission && (
-          <p style={{ display: "flex", gap: 8, color: "#6b4a36", lineHeight: 1.55, margin: "10px 0 0", fontSize: 15 }}>
-            <Target size={17} style={{ flexShrink: 0, marginTop: 3, color: "#b4552d" }} />
-            <span>{mission.charAt(0).toUpperCase() + mission.slice(1)}</span>
-          </p>
+        {missions.length > 0 && (
+          <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+            {missions.map((m, i) => (
+              <p key={i} style={{ display: "flex", gap: 8, color: "#6b4a36", lineHeight: 1.55, margin: 0, fontSize: 15 }}>
+                <Target size={17} style={{ flexShrink: 0, marginTop: 3, color: "#b4552d" }} />
+                <span>
+                  {m.text.charAt(0).toUpperCase() + m.text.slice(1)}
+                  {m.url && <>{" "}<a href={m.url} target="_blank" rel="noreferrer" style={{ color: "#b4552d", fontWeight: 800 }}>buka linknya</a></>}
+                </span>
+              </p>
+            ))}
+          </div>
+        )}
+        {it.items.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+            {it.items.map((item) => (
+              <a key={item.url} className="ugc-btn" href={item.url} target="_blank" rel="noreferrer" style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                background: "#fbe9dc", color: "#8a3d1c", borderRadius: 999, padding: "7px 12px",
+                fontWeight: 800, textDecoration: "none", fontSize: 13, lineHeight: 1.3,
+              }}><Gift size={14} style={{ flexShrink: 0 }} /> {item.name}</a>
+            ))}
+          </div>
         )}
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-          {it.itemLink && (
+          {it.itemLink && it.items.length === 0 && (
             <a className="ugc-btn" href={it.itemLink} target="_blank" rel="noreferrer" style={{
               flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
               background: "#b4552d", color: "#fff", borderRadius: 999, padding: "12px 0",
@@ -98,7 +119,7 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo; today: string | n
   );
 }
 
-function Section({ title, items, today, dimmed }: { title: string; items: UgcInfo[]; today: string | null; dimmed?: boolean }) {
+function Section({ title, items, today, dimmed }: { title: string; items: (UgcInfo & UgcRich)[]; today: string | null; dimmed?: boolean }) {
   if (!items.length) return null;
   return (
     <section style={{ marginTop: 26 }}>
@@ -118,12 +139,12 @@ function Section({ title, items, today, dimmed }: { title: string; items: UgcInf
 }
 
 export default function UgcPage() {
-  const [items, setItems] = useState<UgcInfo[]>(SEED_UGC);
+  const [items, setItems] = useState<(UgcInfo & UgcRich)[]>(SEED_UGC.map(enrichUgc));
 
   useEffect(() => {
     fetch("/api/ugc")
       .then((r) => r.json())
-      .then((d) => { if (Array.isArray(d.items) && d.items.length) setItems(d.items); })
+      .then((d) => { if (Array.isArray(d.items) && d.items.length) setItems(d.items.map(enrichUgc)); })
       .catch(() => {});
   }, []);
 
