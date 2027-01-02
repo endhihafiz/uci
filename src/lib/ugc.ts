@@ -117,7 +117,7 @@ export function parseUgcRaw(text: string): UgcRich {
   const mapLink = links.find((l) => l.includes("/games/")) || null;
   const communityLink = links.find((l) => l.includes("/communities/")) || null;
   const stockLine = text.match(/sto[ck]k?\s*:?\s*([^\n]+)/i)?.[1] || "";
-  const stocks = [...stockLine.matchAll(/\d{1,3}(?:\.\d{3})+|\d+/g)].map((m) => m[0]);
+  const stocks = [...(stockLine.match(/^\s*([\d][\d.\s|/,]*)/)?.[1] || "").matchAll(/\d{1,3}(?:\.\d{3})+|\d+/g)].map((m) => m[0]);
   const timeOf = (tz: string) =>
     text.match(new RegExp(`(\\d{1,2}[:.]\\d{2})\\s*${tz}\\b`, "i"))?.[1]?.replace(".", ":") || null;
   const missions: UgcMission[] = [];
