@@ -70,7 +70,7 @@ function Card({ it, today, dimmed, index = 0 }: { it: UgcInfo & UgcRich; today: 
           </span>
           {it.timeWib && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <Clock3 size={15} /> Jam {it.timeWib} WIB{it.timeWita ? ` · ${it.timeWita} WITA` : ""}{it.timeWit ? ` · ${it.timeWit} WIT` : ""}
+              <Clock3 size={15} /> Jam {it.timeWib} WIB
             </span>
           )}
         </div>
