@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createChatSupabaseClient } from "@/lib/chat-server";
 import { getR2Config, createR2PresignedPutUrl, r2PublicUrl } from "@/lib/r2-server";
-import { SEED_UGC, type UgcInfo } from "@/lib/ugc";
+import { SEED_UGC, enrichUgc, type UgcInfo } from "@/lib/ugc";
 
 // Info UGC gratis Hapis & Uci.
 // GET: daftar info (publik, sama seperti galeri).
@@ -32,10 +32,10 @@ export async function GET() {
         `${it.mapLink ?? it.itemLink ?? ""}|${it.eventDate ?? it.dateLine ?? ""}|${(it.mission ?? it.raw).slice(0, 60).toLowerCase()}`;
       const seen = new Set(items.map(key));
       const merged = [...items, ...SEED_UGC.filter((s) => !seen.has(key(s)))];
-      return NextResponse.json({ items: merged });
+      return NextResponse.json({ items: merged.map(enrichUgc) });
     }
   }
-  return NextResponse.json({ items: SEED_UGC });
+  return NextResponse.json({ items: SEED_UGC.map(enrichUgc) });
 }
 
 async function uploadImage(imageBase64: unknown, imageType: unknown): Promise<string | null> {
@@ -80,6 +80,20 @@ export async function POST(request: NextRequest) {
     received_at: body.receivedAt ?? new Date().toISOString(),
   };
   if (imageUrl) row.image_url = imageUrl;
+  // Upsert manual: info yang sama (map + tanggal acara) diperbarui,
+  // bukan dobel — mis. pesan channel yang diedit adminnya.
+  if (row.map_link && row.event_date) {
+    const { data: existing } = await supabase.from("ugc_infos")
+      .select("id,image_url").eq("map_link", row.map_link).eq("event_date", row.event_date)
+      .limit(1).maybeSingle();
+    if (existing) {
+      const patch = { ...row };
+      delete patch.received_at;
+      if (!imageUrl) delete patch.image_url;
+      const { error } = await supabase.from("ugc_infos").update(patch).eq("id", existing.id);
+      if (!error) return NextResponse.json({ ok: true, updated: true, imageUrl: imageUrl ?? existing.image_url ?? null });
+    }
+  }
   let { error } = await supabase.from("ugc_infos").insert(row);
   if (error && (imageUrl || row.event_date)) {
     // Kolom image_url/event_date mungkin belum ditambah; simpan tanpa itu dulu.
