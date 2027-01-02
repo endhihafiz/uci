@@ -122,23 +122,38 @@ export function parseUgcRaw(text: string): UgcRich {
     text.match(new RegExp(`(\\d{1,2}[:.]\\d{2})\\s*${tz}\\b`, "i"))?.[1]?.replace(".", ":") || null;
   const missions: UgcMission[] = [];
   const lines = text.split("\n");
+  // Header misi bervariasi: "misi:", "misi (htg) :", "mission:", "cara:", "htg:".
+  const MISSION_HEADER = /^(?:misi|mission|cara|htg)\b[^:\n]*:\s*(.*)$/i;
   let inMission = false;
   for (const rawLine of lines) {
     const line = cleanLine(rawLine);
-    if (/^misi\s*:/i.test(line)) {
+    const header = !inMission && line.match(MISSION_HEADER);
+    if (header) {
       inMission = true;
-      const rest = line.replace(/^misi\s*:\s*/i, "").trim();
+      const rest = header[1].trim();
       if (rest && !/https?:\/\//.test(rest)) missions.push({ text: rest, url: null });
       continue;
     }
     if (!inMission) continue;
-    if (/^(jam|link|sto[ck]k?)\b/i.test(line) || /^\d{1,2}[:.]\d{2}\s*WI[BT]/i.test(line)) break;
+    if (/^(jam|link|sto[ck]k?|sekarang|besok|hari ini)\b/i.test(line)
+      || /^\d{1,2}[:.]\d{2}\s*WI[BT]/i.test(line)
+      || /^\d{1,2}\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\b/i.test(line)) break;
     if (!line) continue;
     const url = line.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/[).,]+$/, "") || null;
-    const txt = cleanLine(line.replace(/^[-•·]\s*/, "").replace(/https?:\/\/[^\s]+/g, "")).trim();
-    if (txt) missions.push({ text: txt, url });
-    else if (url && missions.length && !missions[missions.length - 1].url)
-      missions[missions.length - 1].url = url;
+    const isBullet = /^[-•·*]\s*/.test(line) || /^\d{1,2}[.)]\s+/.test(line);
+    const txt = cleanLine(line.replace(/^[-•·*]\s*/, "").replace(/https?:\/\/[^\s]+/g, "")).trim();
+    if (!txt) {
+      // Baris link saja (mis. komunitas) menempel ke misi sebelumnya.
+      if (url && missions.length && !missions[missions.length - 1].url) missions[missions.length - 1].url = url;
+    } else if (isBullet || !missions.length) {
+      missions.push({ text: txt, url: url || null });
+    } else {
+      // Sub-baris tanpa bullet (mis. "Cara clip di pc : ...") / lanjutan
+      // kalimat menempel ke misi sebelumnya, bukan misi baru.
+      const last = missions[missions.length - 1];
+      last.text = `${last.text} ${txt}`;
+      if (url && !last.url) last.url = url;
+    }
   }
   for (const rawLine of lines) {
     const line = cleanLine(rawLine);
