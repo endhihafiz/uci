@@ -76,10 +76,10 @@ export function ugcEventDate(it: UgcInfo): string | null {
   return null;
 }
 
-export type UgcGroups = { today: UgcInfo[]; upcoming: UgcInfo[]; history: UgcInfo[] };
+export type UgcGroups<T extends UgcInfo = UgcInfo> = { today: T[]; upcoming: T[]; history: T[] };
 
 // Hari ini paling atas, lalu tanggal terdekat, yang lewat masuk Histori.
-export function groupUgc(items: UgcInfo[], today = todayJakarta()): UgcGroups {
+export function groupUgc<T extends UgcInfo>(items: T[], today = todayJakarta()): UgcGroups<T> {
   const dated = items.map((it) => ({ it, date: ugcEventDate(it) }));
   const byTime = (a: typeof dated[number], b: typeof dated[number]) =>
     (a.it.timeWib ?? "99:99").localeCompare(b.it.timeWib ?? "99:99") ||
@@ -90,5 +90,78 @@ export function groupUgc(items: UgcInfo[], today = todayJakarta()): UgcGroups {
       .sort((a, b) => a.date!.localeCompare(b.date!) || byTime(a, b)).map((d) => d.it),
     history: dated.filter((d) => !d.date || d.date < today)
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || byTime(a, b)).map((d) => d.it),
+  };
+}
+
+// --- Parser info lengkap dari teks channel (raw) ---
+// Satu bubble bisa berisi banyak stok, misi bullet, dan banyak item;
+// kartu lama yang tersimpan seadanya dilengkapi ulang dari raw-nya.
+export type UgcItem = { name: string; url: string };
+export type UgcMission = { text: string; url: string | null };
+export type UgcRich = {
+  title: string | null; stocks: string[]; missions: UgcMission[];
+  items: UgcItem[]; timeWita: string | null; timeWit: string | null;
+};
+const cleanLine = (s: string) => s.replace(/\*/g, "").trim();
+const slugName = (url: string): string | null => {
+  const m = url.match(/\/(?:catalog|games|communities)\/\d+\/([^/?#]+)/);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]).replace(/[-_]+/g, " ").trim(); }
+  catch { return m[1].replace(/[-_]+/g, " "); }
+};
+
+export function parseUgcRaw(text: string): UgcRich {
+  const links = [...text.matchAll(/https?:\/\/[^\s]+/g)].map((m) => m[0].replace(/[).,]+$/, ""));
+  const items = links.filter((l) => /roblox\.com\/catalog\/\d+/i.test(l))
+    .map((url) => ({ name: slugName(url) || "Item UGC", url }));
+  const mapLink = links.find((l) => l.includes("/games/")) || null;
+  const communityLink = links.find((l) => l.includes("/communities/")) || null;
+  const stockLine = text.match(/sto[ck]k?\s*:?\s*([^\n]+)/i)?.[1] || "";
+  const stocks = [...stockLine.matchAll(/\d{1,3}(?:\.\d{3})+|\d+/g)].map((m) => m[0]);
+  const timeOf = (tz: string) =>
+    text.match(new RegExp(`(\\d{1,2}[:.]\\d{2})\\s*${tz}\\b`, "i"))?.[1]?.replace(".", ":") || null;
+  const missions: UgcMission[] = [];
+  const lines = text.split("\n");
+  let inMission = false;
+  for (const rawLine of lines) {
+    const line = cleanLine(rawLine);
+    if (/^misi\s*:/i.test(line)) {
+      inMission = true;
+      const rest = line.replace(/^misi\s*:\s*/i, "").trim();
+      if (rest && !/https?:\/\//.test(rest)) missions.push({ text: rest, url: null });
+      continue;
+    }
+    if (!inMission) continue;
+    if (/^(jam|link|sto[ck]k?)\b/i.test(line) || /^\d{1,2}[:.]\d{2}\s*WI[BT]/i.test(line)) break;
+    if (!line) continue;
+    const url = line.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/[).,]+$/, "") || null;
+    const txt = cleanLine(line.replace(/^[-•·]\s*/, "").replace(/https?:\/\/[^\s]+/g, "")).trim();
+    if (txt) missions.push({ text: txt, url });
+    else if (url && missions.length && !missions[missions.length - 1].url)
+      missions[missions.length - 1].url = url;
+  }
+  for (const rawLine of lines) {
+    const line = cleanLine(rawLine);
+    if (/code\s+\S+/i.test(line) && !missions.some((m) => line.includes(m.text.slice(0, 12))))
+      missions.push({ text: line, url: null });
+  }
+  const base = (communityLink && slugName(communityLink)) || (mapLink && slugName(mapLink)) || null;
+  const pretty = base
+    ? base.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ Avatar Catalog$/i, "")
+    : null;
+  const title = pretty
+    ? (items.length > 1 ? `${pretty} — ${items.length} UGC` : pretty)
+    : items.length === 1 ? items[0].name : null;
+  return { title, stocks, missions, items, timeWita: timeOf("WITA"), timeWit: timeOf("WIT") };
+}
+
+// Lengkapi satu kartu dari raw-nya; field lama jadi cadangan.
+export function enrichUgc(it: UgcInfo): UgcInfo & UgcRich {
+  const rich = parseUgcRaw(it.raw || "");
+  return {
+    ...it, ...rich,
+    stocks: rich.stocks.length ? rich.stocks : it.stock ? [it.stock] : [],
+    missions: rich.missions.length ? rich.missions
+      : it.mission ? [{ text: it.mission, url: null }] : [],
   };
 }
